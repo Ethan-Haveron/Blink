@@ -6,14 +6,33 @@ const searchInput = document.getElementById("searchInput");
 const createBtn = document.getElementById("createBtn");
 const menuBtn = document.getElementById("menuBtn");
 const menuDropdown = document.getElementById("menuDropdown");
+const manageSyncBtn = document.getElementById("manageSyncBtn");
 const importBtn = document.getElementById("importBtn");
 const exportBtn = document.getElementById("exportBtn");
 const importFile = document.getElementById("importFile");
+
+const syncToolbar = document.getElementById("syncToolbar");
+const filterPills = Array.from(document.querySelectorAll(".filter-pill"));
+const countAllEl = document.getElementById("countAll");
+const countSyncedEl = document.getElementById("countSynced");
+const countLocalEl = document.getElementById("countLocal");
+const syncSlotsLabel = document.getElementById("syncSlotsLabel");
+const doneManageBtn = document.getElementById("doneManageBtn");
+
+const tableCard = document.getElementById("tableCard");
+const selectAllCheckbox = document.getElementById("selectAllCheckbox");
+const headTrailing = document.getElementById("headTrailing");
 const tableBody = document.getElementById("tableBody");
 const syncFooter = document.getElementById("syncFooter");
 const syncDot = document.getElementById("syncDot");
 const syncText = document.getElementById("syncText");
 const syncBytes = document.getElementById("syncBytes");
+
+const batchBar = document.getElementById("batchBar");
+const batchCount = document.getElementById("batchCount");
+const moveToSyncBtn = document.getElementById("moveToSyncBtn");
+const moveToLocalBtn = document.getElementById("moveToLocalBtn");
+const batchClearBtn = document.getElementById("batchClearBtn");
 
 const modalBackdrop = document.getElementById("modalBackdrop");
 const modalTitle = document.getElementById("modalTitle");
@@ -33,6 +52,13 @@ let editingOriginalSlug = null;
 let lastFocusedEl = null;
 let pendingUndo = null;
 let toastTimer = null;
+
+let manageMode = false;
+let syncFilter = "all"; // "all" | "synced" | "local"
+const selectedSlugs = new Set();
+let lastCheckedSlug = null;
+let latestSyncStats = null;
+let batchBusy = false;
 
 function getFaviconUrl(pageUrl) {
   try {
@@ -178,6 +204,7 @@ async function notifyRulesSync() {
 async function updateSyncFooter() {
   try {
     const stats = await globalThis.BlinkStorage.getSyncStats();
+    latestSyncStats = stats;
     const kbUsed = (stats.bytesInUse / 1024).toFixed(1);
     const kbQuota = Math.round(stats.quotaBytes / 1024);
 
@@ -189,21 +216,23 @@ async function updateSyncFooter() {
     }
     syncBytes.textContent = `${kbUsed} / ${kbQuota} KB`;
     syncFooter.hidden = false;
+
+    const slotsLeft = Math.max(0, stats.maxSyncItems - stats.syncedCount);
+    syncSlotsLabel.textContent = `${stats.syncedCount}/${stats.maxSyncItems} synced (${slotsLeft} left)`;
+    syncSlotsLabel.classList.toggle("warn", slotsLeft === 0 || stats.isFull);
   } catch {
     syncFooter.hidden = true;
   }
 }
 
-async function loadShortcuts() {
-  shortcuts = await globalThis.BlinkStorage.getShortcuts();
-  render();
-  updateSyncFooter();
-}
-
-function render() {
+function getFilteredShortcuts() {
   const query = searchInput.value.trim().toLowerCase();
-  const filtered = shortcuts
+  return shortcuts
     .filter((s) => {
+      if (manageMode) {
+        if (syncFilter === "synced" && s.synced === false) return false;
+        if (syncFilter === "local" && s.synced !== false) return false;
+      }
       if (!query) return true;
       return (
         s.slug.toLowerCase().includes(query) ||
@@ -212,6 +241,95 @@ function render() {
       );
     })
     .sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
+function updateFilterCounts() {
+  const total = shortcuts.length;
+  const localCount = shortcuts.filter((s) => s.synced === false).length;
+  const syncedCount = total - localCount;
+  countAllEl.textContent = String(total);
+  countSyncedEl.textContent = String(syncedCount);
+  countLocalEl.textContent = String(localCount);
+}
+
+function updateSelectionUI(visibleItems) {
+  if (!manageMode) {
+    batchBar.classList.remove("open");
+    document.body.classList.remove("has-batch-bar");
+    return;
+  }
+
+  // Update header select-all checkbox against currently visible rows
+  const visibleCount = visibleItems.length;
+  const selectedVisible = visibleItems.filter((s) => selectedSlugs.has(s.slug)).length;
+  selectAllCheckbox.disabled = visibleCount === 0;
+  selectAllCheckbox.checked = visibleCount > 0 && selectedVisible === visibleCount;
+  selectAllCheckbox.indeterminate = selectedVisible > 0 && selectedVisible < visibleCount;
+
+  // Compute selected items across all shortcuts
+  const bySlug = new Map(shortcuts.map((s) => [s.slug, s]));
+  const selectedItems = [...selectedSlugs].map((slug) => bySlug.get(slug)).filter(Boolean);
+  const localSelected = selectedItems.filter((s) => s.synced === false);
+  const syncedSelected = selectedItems.filter((s) => s.synced !== false);
+  const totalSelected = selectedItems.length;
+
+  const showBar = totalSelected > 0;
+  batchBar.classList.toggle("open", showBar);
+  document.body.classList.toggle("has-batch-bar", showBar);
+
+  if (!showBar) return;
+
+  batchCount.textContent = `${totalSelected} selected`;
+
+  const hasLocal = localSelected.length > 0;
+  const hasSynced = syncedSelected.length > 0;
+  const isMixed = hasLocal && hasSynced;
+
+  moveToSyncBtn.hidden = !hasLocal;
+  moveToLocalBtn.hidden = !hasSynced;
+  moveToSyncBtn.disabled = batchBusy;
+  moveToLocalBtn.disabled = batchBusy;
+
+  moveToSyncBtn.textContent = isMixed
+    ? `Move to Sync (${localSelected.length})`
+    : "Move to Sync";
+  moveToLocalBtn.textContent = isMixed
+    ? `Move to Local (${syncedSelected.length})`
+    : "Move to Local";
+}
+
+function setManageMode(enabled) {
+  manageMode = Boolean(enabled);
+  if (!manageMode) {
+    selectedSlugs.clear();
+    lastCheckedSlug = null;
+    syncFilter = "all";
+    for (const pill of filterPills) {
+      pill.classList.toggle("active", pill.dataset.filter === "all");
+    }
+  }
+  syncToolbar.classList.toggle("open", manageMode);
+  tableCard.classList.toggle("manage-mode", manageMode);
+  headTrailing.textContent = manageMode ? "Status" : "";
+  manageSyncBtn.textContent = manageMode ? "Exit manage sync" : "Manage sync…";
+  render();
+}
+
+async function loadShortcuts() {
+  shortcuts = await globalThis.BlinkStorage.getShortcuts();
+  // Drop any selected slugs that no longer exist
+  const validSlugs = new Set(shortcuts.map((s) => s.slug));
+  for (const slug of selectedSlugs) {
+    if (!validSlugs.has(slug)) selectedSlugs.delete(slug);
+  }
+  updateFilterCounts();
+  render();
+  updateSyncFooter();
+}
+
+function render() {
+  const query = searchInput.value.trim().toLowerCase();
+  const filtered = getFilteredShortcuts();
 
   tableBody.innerHTML = "";
 
@@ -219,11 +337,17 @@ function render() {
     const empty = document.createElement("div");
     empty.className = "empty-state";
     const p = document.createElement("p");
-    p.textContent = query
-      ? `No shortcuts match "${query}".`
-      : "No shortcuts yet. Create your first b/ link to get started.";
+    if (query) {
+      p.textContent = `No shortcuts match "${query}".`;
+    } else if (manageMode && syncFilter === "local") {
+      p.textContent = "No local-only shortcuts. All of your shortcuts are synced across Chrome.";
+    } else if (manageMode && syncFilter === "synced") {
+      p.textContent = "No synced shortcuts right now.";
+    } else {
+      p.textContent = "No shortcuts yet. Create your first b/ link to get started.";
+    }
     empty.appendChild(p);
-    if (!query) {
+    if (!query && !manageMode) {
       const btn = document.createElement("button");
       btn.className = "btn-primary";
       btn.type = "button";
@@ -232,17 +356,59 @@ function render() {
       empty.appendChild(btn);
     }
     tableBody.appendChild(empty);
+    updateSelectionUI(filtered);
     return;
   }
 
-  for (const item of filtered) {
+  for (let i = 0; i < filtered.length; i++) {
+    const item = filtered[i];
+    const isSelected = manageMode && selectedSlugs.has(item.slug);
     const row = document.createElement("div");
-    row.className = "table-row";
-    row.title = `Open ${item.url} in a new tab`;
+    row.className = isSelected ? "table-row selected" : "table-row";
+    row.title = manageMode ? `Select b/${item.slug}` : `Open ${item.url} in a new tab`;
 
-    row.addEventListener("click", () => {
+    const toggleRowSelection = (shiftKey) => {
+      const willSelect = !selectedSlugs.has(item.slug);
+      if (shiftKey && lastCheckedSlug) {
+        const lastIdx = filtered.findIndex((s) => s.slug === lastCheckedSlug);
+        if (lastIdx !== -1) {
+          const [start, end] = lastIdx < i ? [lastIdx, i] : [i, lastIdx];
+          for (let j = start; j <= end; j++) {
+            if (willSelect) selectedSlugs.add(filtered[j].slug);
+            else selectedSlugs.delete(filtered[j].slug);
+          }
+          lastCheckedSlug = item.slug;
+          render();
+          return;
+        }
+      }
+      if (willSelect) selectedSlugs.add(item.slug);
+      else selectedSlugs.delete(item.slug);
+      lastCheckedSlug = item.slug;
+      render();
+    };
+
+    row.addEventListener("click", (e) => {
+      if (manageMode) {
+        toggleRowSelection(e.shiftKey);
+        return;
+      }
       chrome.tabs.create({ url: getBaseUrl(item.url) });
     });
+
+    // Checkbox column (visible in manage mode)
+    const colCheck = document.createElement("div");
+    colCheck.className = "col-check";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "row-checkbox";
+    checkbox.checked = isSelected;
+    checkbox.setAttribute("aria-label", `Select b/${item.slug}`);
+    checkbox.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleRowSelection(e.shiftKey);
+    });
+    colCheck.appendChild(checkbox);
 
     // Shortcut column
     const colShortcut = document.createElement("div");
@@ -261,7 +427,7 @@ function render() {
       const badge = document.createElement("span");
       badge.className = "local-badge";
       badge.textContent = "Local";
-      badge.title = "Chrome Sync quota reached — stored locally on this device";
+      badge.title = "Stored locally on this device";
       colShortcut.appendChild(badge);
     }
 
@@ -270,51 +436,65 @@ function render() {
     colDest.className = "col-destination";
     renderDestination(colDest, item.url);
 
-    // Actions column
+    // Actions / Status column
     const colActions = document.createElement("div");
     colActions.className = "col-actions";
 
-    const editBtn = document.createElement("button");
-    editBtn.className = "row-btn";
-    editBtn.type = "button";
-    editBtn.title = `Edit b/${item.slug}`;
-    editBtn.setAttribute("aria-label", `Edit b/${item.slug}`);
-    editBtn.appendChild(createPencilSvg());
-    editBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openModal(item);
-    });
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.className = "row-btn delete";
-    deleteBtn.type = "button";
-    deleteBtn.title = `Delete b/${item.slug}`;
-    deleteBtn.setAttribute("aria-label", `Delete b/${item.slug}`);
-    deleteBtn.appendChild(createTrashSvg());
-    deleteBtn.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      const deletedItem = { ...item };
-      await globalThis.BlinkStorage.deleteShortcut(deletedItem.slug);
-      await notifyRulesSync();
-      await loadShortcuts();
-
-      showToast(`Deleted b/${deletedItem.slug}`, {
-        duration: UNDO_MS,
-        undoAction: async () => {
-          await globalThis.BlinkStorage.saveShortcut(deletedItem.slug, deletedItem.url, {
-            createdAt: deletedItem.createdAt
-          });
-          await notifyRulesSync();
-          await loadShortcuts();
-          showToast(`Restored b/${deletedItem.slug}`);
-        }
+    if (manageMode) {
+      const pill = document.createElement("span");
+      const isLocal = item.synced === false;
+      pill.className = `status-pill ${isLocal ? "local" : "synced"}`;
+      const dot = document.createElement("span");
+      dot.className = "status-pill-dot";
+      pill.append(dot, document.createTextNode(isLocal ? "Local" : "Synced"));
+      colActions.appendChild(pill);
+    } else {
+      const editBtn = document.createElement("button");
+      editBtn.className = "row-btn";
+      editBtn.type = "button";
+      editBtn.title = `Edit b/${item.slug}`;
+      editBtn.setAttribute("aria-label", `Edit b/${item.slug}`);
+      editBtn.appendChild(createPencilSvg());
+      editBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openModal(item);
       });
-    });
 
-    colActions.append(editBtn, deleteBtn);
-    row.append(colShortcut, colDest, colActions);
+      const deleteBtn = document.createElement("button");
+      deleteBtn.className = "row-btn delete";
+      deleteBtn.type = "button";
+      deleteBtn.title = `Delete b/${item.slug}`;
+      deleteBtn.setAttribute("aria-label", `Delete b/${item.slug}`);
+      deleteBtn.appendChild(createTrashSvg());
+      deleteBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const deletedItem = { ...item };
+        await globalThis.BlinkStorage.deleteShortcut(deletedItem.slug);
+        await notifyRulesSync();
+        await loadShortcuts();
+
+        showToast(`Deleted b/${deletedItem.slug}`, {
+          duration: UNDO_MS,
+          undoAction: async () => {
+            await globalThis.BlinkStorage.saveShortcut(deletedItem.slug, deletedItem.url, {
+              createdAt: deletedItem.createdAt,
+              preferLocal: deletedItem.synced === false
+            });
+            await notifyRulesSync();
+            await loadShortcuts();
+            showToast(`Restored b/${deletedItem.slug}`);
+          }
+        });
+      });
+
+      colActions.append(editBtn, deleteBtn);
+    }
+
+    row.append(colCheck, colShortcut, colDest, colActions);
     tableBody.appendChild(row);
   }
+
+  updateSelectionUI(filtered);
 }
 
 // Modal controls
@@ -354,8 +534,13 @@ modalBackdrop.addEventListener("click", (e) => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    if (modalBackdrop.classList.contains("open")) closeModal();
-    closeMenu();
+    if (modalBackdrop.classList.contains("open")) {
+      closeModal();
+    } else if (menuDropdown.classList.contains("open")) {
+      closeMenu();
+    } else if (manageMode) {
+      setManageMode(false);
+    }
   }
 });
 
@@ -367,13 +552,15 @@ modalForm.addEventListener("submit", async (e) => {
 
   const oldSlug = editingOriginalSlug;
   const wasEditing = Boolean(oldSlug);
+  const existingItem = shortcuts.find((s) => s.slug === (oldSlug || slug));
+  const wasAlreadyLocal = Boolean(existingItem && existingItem.synced === false);
   closeModal();
 
   const res = await globalThis.BlinkStorage.saveShortcut(slug, url, { oldSlug });
   await notifyRulesSync();
   await loadShortcuts();
 
-  if (res && !res.synced) {
+  if (res && !res.synced && !wasAlreadyLocal) {
     showToast(`Saved b/${slug} locally (Chrome Sync full)`);
   } else {
     showToast(wasEditing ? `Updated b/${slug}` : `Created b/${slug}`);
@@ -396,6 +583,117 @@ menuBtn.addEventListener("click", (e) => {
 document.addEventListener("click", (e) => {
   if (!menuDropdown.contains(e.target) && e.target !== menuBtn) {
     closeMenu();
+  }
+});
+
+manageSyncBtn.addEventListener("click", () => {
+  closeMenu();
+  setManageMode(!manageMode);
+});
+
+doneManageBtn.addEventListener("click", () => setManageMode(false));
+
+for (const pill of filterPills) {
+  pill.addEventListener("click", () => {
+    syncFilter = pill.dataset.filter || "all";
+    for (const p of filterPills) {
+      p.classList.toggle("active", p === pill);
+    }
+    lastCheckedSlug = null;
+    render();
+  });
+}
+
+selectAllCheckbox.addEventListener("change", () => {
+  const visible = getFilteredShortcuts();
+  if (selectAllCheckbox.checked) {
+    for (const item of visible) selectedSlugs.add(item.slug);
+  } else {
+    for (const item of visible) selectedSlugs.delete(item.slug);
+  }
+  lastCheckedSlug = null;
+  render();
+});
+
+batchClearBtn.addEventListener("click", () => {
+  selectedSlugs.clear();
+  lastCheckedSlug = null;
+  render();
+});
+
+moveToSyncBtn.addEventListener("click", async () => {
+  if (batchBusy) return;
+  const bySlug = new Map(shortcuts.map((s) => [s.slug, s]));
+  const localTargets = [...selectedSlugs].filter((slug) => {
+    const item = bySlug.get(slug);
+    return item && item.synced === false;
+  });
+  if (!localTargets.length) return;
+
+  batchBusy = true;
+  updateSelectionUI(getFilteredShortcuts());
+  try {
+    const res = await globalThis.BlinkStorage.promoteToSync(localTargets);
+    if (res.reason === "limit") {
+      const slotWord = res.availableSlots === 1 ? "slot" : "slots";
+      const extraNeeded = res.needed - res.availableSlots;
+      const moveWord = extraNeeded === 1 ? "shortcut" : "shortcuts";
+      const msg =
+        res.availableSlots === 0
+          ? `Sync is full (0 slots left). Move at least ${res.needed} ${res.needed === 1 ? "shortcut" : "shortcuts"} to Local first.`
+          : `Only ${res.availableSlots} sync ${slotWord} left — move ${extraNeeded} more ${moveWord} to Local first.`;
+      showToast(msg, { duration: 4000 });
+      return;
+    }
+
+    for (const slug of localTargets) selectedSlugs.delete(slug);
+    lastCheckedSlug = null;
+    await notifyRulesSync();
+    await loadShortcuts();
+
+    if (res.reason === "quota") {
+      const unit = res.promoted === 1 ? "shortcut" : "shortcuts";
+      showToast(
+        res.promoted > 0
+          ? `Moved ${res.promoted} ${unit} to Sync (${res.skipped} stayed local — 100 KB sync quota full)`
+          : "Chrome Sync storage (100 KB) is full — move some shortcuts to Local first.",
+        { duration: 4000 }
+      );
+    } else if (res.promoted > 0) {
+      const unit = res.promoted === 1 ? "shortcut" : "shortcuts";
+      showToast(`Moved ${res.promoted} ${unit} to Sync`);
+    }
+  } finally {
+    batchBusy = false;
+    updateSelectionUI(getFilteredShortcuts());
+  }
+});
+
+moveToLocalBtn.addEventListener("click", async () => {
+  if (batchBusy) return;
+  const bySlug = new Map(shortcuts.map((s) => [s.slug, s]));
+  const syncedTargets = [...selectedSlugs].filter((slug) => {
+    const item = bySlug.get(slug);
+    return item && item.synced !== false;
+  });
+  if (!syncedTargets.length) return;
+
+  batchBusy = true;
+  updateSelectionUI(getFilteredShortcuts());
+  try {
+    const res = await globalThis.BlinkStorage.demoteToLocal(syncedTargets);
+    for (const slug of syncedTargets) selectedSlugs.delete(slug);
+    lastCheckedSlug = null;
+    await notifyRulesSync();
+    await loadShortcuts();
+
+    if (res.demoted > 0) {
+      const unit = res.demoted === 1 ? "shortcut" : "shortcuts";
+      showToast(`Moved ${res.demoted} ${unit} to Local`);
+    }
+  } finally {
+    batchBusy = false;
+    updateSelectionUI(getFilteredShortcuts());
   }
 });
 

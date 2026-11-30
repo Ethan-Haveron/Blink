@@ -186,14 +186,28 @@
   /**
    * Saves a single shortcut into its own sync key (`s:<slug>`), falling back to
    * chrome.storage.local overflow if sync reaches its item or byte limit.
+   * Preserves local-only status when editing a shortcut that is already local.
    */
-  async function saveShortcut(rawSlug, rawUrl, { oldSlug = null, createdAt = Date.now() } = {}) {
+  async function saveShortcut(
+    rawSlug,
+    rawUrl,
+    { oldSlug = null, createdAt = Date.now(), preferLocal = null } = {}
+  ) {
     await ensureMigrated();
     const slug = normalizeSlug(rawSlug);
     const url = normalizeUrl(rawUrl);
     if (!slug || !url) return null;
 
     const normalizedOld = oldSlug ? normalizeSlug(oldSlug) : null;
+    const preState = await getLocalState();
+    const wasLocalOnly =
+      preferLocal === true ||
+      (preferLocal !== false &&
+        Boolean(
+          (normalizedOld && preState.overflow[normalizedOld]) ||
+            (!normalizedOld && preState.overflow[slug])
+        ));
+
     if (normalizedOld && normalizedOld !== slug) {
       await deleteShortcut(normalizedOld);
     }
@@ -209,7 +223,7 @@
 
     const alreadySynced = Boolean(syncedMap[slug]);
     const syncedCount = Object.keys(syncedMap).length;
-    const canSync = alreadySynced || syncedCount < SYNC_MAX_ITEMS;
+    const canSync = !wasLocalOnly && (alreadySynced || syncedCount < SYNC_MAX_ITEMS);
 
     if (canSync) {
       try {
@@ -301,6 +315,109 @@
     return { importedCount, syncedImported, localOnlyImported };
   }
 
+  /**
+   * Batch-moves local-only shortcuts into chrome.storage.sync.
+   * Refuses partial moves when requested count exceeds available item slots so the user
+   * gets an exact slot count message instead of an arbitrary subset being moved.
+   */
+  async function promoteToSync(rawSlugs) {
+    await ensureMigrated();
+    const uniqueSlugs = [...new Set((rawSlugs || []).map(normalizeSlug).filter(Boolean))];
+    const allSync = await chrome.storage.sync.get(null);
+    const nextMirror = unpackSyncItems(allSync);
+    const { overflow } = await getLocalState();
+    const nextOverflow = { ...overflow };
+
+    const targets = uniqueSlugs
+      .filter((slug) => Boolean(nextOverflow[slug]) && !nextMirror[slug])
+      .map((slug) => nextOverflow[slug]);
+
+    const availableSlots = Math.max(0, SYNC_MAX_ITEMS - Object.keys(nextMirror).length);
+
+    if (!targets.length) {
+      return { promoted: 0, skipped: 0, availableSlots, reason: null };
+    }
+
+    if (targets.length > availableSlots) {
+      return {
+        promoted: 0,
+        skipped: targets.length,
+        availableSlots,
+        needed: targets.length,
+        reason: "limit"
+      };
+    }
+
+    // Attempt single batched write first to stay well within Chrome's writes/min quota
+    const payload = {};
+    for (const item of targets) {
+      payload[itemKey(item.slug)] = { u: item.url, t: item.createdAt || Date.now() };
+    }
+
+    let promoted = 0;
+    let skipped = 0;
+    let reason = null;
+
+    try {
+      await chrome.storage.sync.set(payload);
+      for (const item of targets) {
+        nextMirror[item.slug] = { ...item, synced: true };
+        delete nextOverflow[item.slug];
+        promoted++;
+      }
+    } catch {
+      // Batch failed (likely 100 KB byte quota) — promote individually until quota hits
+      for (const item of targets) {
+        try {
+          await chrome.storage.sync.set({
+            [itemKey(item.slug)]: { u: item.url, t: item.createdAt || Date.now() }
+          });
+          nextMirror[item.slug] = { ...item, synced: true };
+          delete nextOverflow[item.slug];
+          promoted++;
+        } catch {
+          skipped++;
+          reason = "quota";
+        }
+      }
+    }
+
+    await writeLocalState(nextMirror, nextOverflow);
+    const remainingSlots = Math.max(0, SYNC_MAX_ITEMS - Object.keys(nextMirror).length);
+    return { promoted, skipped, availableSlots: remainingSlots, reason };
+  }
+
+  /**
+   * Batch-moves synced shortcuts out of chrome.storage.sync into local-only storage.
+   */
+  async function demoteToLocal(rawSlugs) {
+    await ensureMigrated();
+    const uniqueSlugs = [...new Set((rawSlugs || []).map(normalizeSlug).filter(Boolean))];
+    const allSync = await chrome.storage.sync.get(null);
+    const nextMirror = unpackSyncItems(allSync);
+    const { overflow } = await getLocalState();
+    const nextOverflow = { ...overflow };
+
+    const targets = uniqueSlugs
+      .filter((slug) => Boolean(nextMirror[slug]))
+      .map((slug) => nextMirror[slug]);
+
+    if (!targets.length) {
+      return { demoted: 0 };
+    }
+
+    const keysToRemove = targets.map((item) => itemKey(item.slug));
+    await chrome.storage.sync.remove(keysToRemove);
+
+    for (const item of targets) {
+      delete nextMirror[item.slug];
+      nextOverflow[item.slug] = { ...item, synced: false };
+    }
+
+    await writeLocalState(nextMirror, nextOverflow);
+    return { demoted: targets.length };
+  }
+
   async function getSyncStats() {
     await ensureMigrated();
     const [allSync, bytesInUse, localState] = await Promise.all([
@@ -349,6 +466,8 @@
     saveShortcut,
     deleteShortcut,
     importShortcuts,
+    promoteToSync,
+    demoteToLocal,
     getSyncStats,
     onChanged
   };

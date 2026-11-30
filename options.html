@@ -194,6 +194,99 @@
 
     .dropdown-item:hover { background: var(--surface-hover); }
 
+    .dropdown-sep {
+      height: 1px;
+      background: var(--border);
+      margin: 5px 4px;
+    }
+
+    /* Manage Sync Toolbar */
+    .sync-toolbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+
+    .sync-toolbar.open { display: flex; }
+
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .filter-pill:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .filter-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: rgba(110, 231, 183, 0.35);
+    }
+
+    .filter-count {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      opacity: 0.8;
+    }
+
+    .sync-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sync-slots-label {
+      font-size: 12.5px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .sync-slots-label.warn { color: #fbbf24; }
+
+    .btn-done {
+      background: var(--surface-hover);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .btn-done:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     /* Table card */
     .table-card {
       background: var(--surface);
@@ -209,6 +302,196 @@
       align-items: center;
       gap: 16px;
       padding: 0 20px;
+    }
+
+    .table-card.manage-mode .table-head,
+    .table-card.manage-mode .table-row {
+      grid-template-columns: 24px minmax(200px, 270px) 1fr 92px;
+    }
+
+    .col-check {
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .table-card.manage-mode .col-check {
+      display: flex;
+    }
+
+    .row-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      border: 1.5px solid var(--border-strong);
+      background: var(--bg);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.12s ease;
+      flex-shrink: 0;
+    }
+
+    .row-checkbox:hover { border-color: var(--accent); }
+
+    .row-checkbox:checked,
+    .row-checkbox:indeterminate {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .row-checkbox:checked::after {
+      content: "";
+      width: 9px;
+      height: 5px;
+      border-left: 2px solid var(--accent-ink);
+      border-bottom: 2px solid var(--accent-ink);
+      transform: rotate(-45deg) translate(0.5px, -1px);
+    }
+
+    .row-checkbox:indeterminate::after {
+      content: "";
+      width: 9px;
+      height: 2px;
+      background: var(--accent-ink);
+      border-radius: 1px;
+    }
+
+    .table-row.selected {
+      background: rgba(110, 231, 183, 0.06);
+    }
+
+    .table-row.selected:hover {
+      background: rgba(110, 231, 183, 0.1);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 999px;
+      padding: 3px 9px;
+      white-space: nowrap;
+    }
+
+    .status-pill.synced {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(110, 231, 183, 0.28);
+    }
+
+    .status-pill.local {
+      color: #fbbf24;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.25);
+    }
+
+    .status-pill-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .table-card.manage-mode .local-badge { display: none; }
+
+    /* Floating Batch Action Bar */
+    .batch-bar {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #1b202b;
+      border: 1px solid var(--border-strong);
+      border-radius: 13px;
+      padding: 10px 14px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      max-width: calc(100vw - 32px);
+      flex-wrap: wrap;
+    }
+
+    .batch-bar.open {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .batch-count {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+
+    .batch-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border-strong);
+    }
+
+    .batch-btn {
+      border-radius: 8px;
+      padding: 7px 13px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .batch-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .batch-btn.sync {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: none;
+    }
+
+    .batch-btn.sync:not(:disabled):hover { opacity: 0.9; }
+
+    .batch-btn.local {
+      background: rgba(251, 191, 36, 0.14);
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.32);
+    }
+
+    .batch-btn.local:not(:disabled):hover {
+      background: rgba(251, 191, 36, 0.22);
+    }
+
+    .batch-clear {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .batch-clear:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    body.has-batch-bar .toast-host {
+      bottom: 84px;
     }
 
     .table-head {
@@ -541,6 +824,10 @@
       .table-row {
         grid-template-columns: 1fr 76px;
       }
+      .table-card.manage-mode .table-head,
+      .table-card.manage-mode .table-row {
+        grid-template-columns: 24px 1fr 84px;
+      }
       .col-destination,
       .head-destination { display: none; }
       .search-wrap { width: 100%; }
@@ -575,6 +862,8 @@
         </button>
 
         <div id="menuDropdown" class="dropdown" role="menu">
+          <button id="manageSyncBtn" class="dropdown-item" type="button" role="menuitem">Manage sync…</button>
+          <div class="dropdown-sep" role="separator"></div>
           <button id="importBtn" class="dropdown-item" type="button" role="menuitem">Import JSON…</button>
           <button id="exportBtn" class="dropdown-item" type="button" role="menuitem">Export JSON</button>
         </div>
@@ -582,14 +871,43 @@
       </div>
     </header>
 
-    <section class="table-card" aria-label="Saved shortcuts">
+    <div id="syncToolbar" class="sync-toolbar" aria-label="Manage sync controls">
+      <div class="filter-pills" role="tablist" aria-label="Filter by sync status">
+        <button id="filterAll" class="filter-pill active" type="button" data-filter="all">
+          All <span id="countAll" class="filter-count">0</span>
+        </button>
+        <button id="filterSynced" class="filter-pill" type="button" data-filter="synced">
+          Synced <span id="countSynced" class="filter-count">0</span>
+        </button>
+        <button id="filterLocal" class="filter-pill" type="button" data-filter="local">
+          Local <span id="countLocal" class="filter-count">0</span>
+        </button>
+      </div>
+      <div class="sync-toolbar-right">
+        <span id="syncSlotsLabel" class="sync-slots-label"></span>
+        <button id="doneManageBtn" class="btn-done" type="button">Done</button>
+      </div>
+    </div>
+
+    <section id="tableCard" class="table-card" aria-label="Saved shortcuts">
       <div class="table-head">
+        <div class="col-check">
+          <input id="selectAllCheckbox" class="row-checkbox" type="checkbox" aria-label="Select all visible shortcuts" />
+        </div>
         <div>Shortcut</div>
         <div class="head-destination">Destination</div>
-        <div></div>
+        <div id="headTrailing"></div>
       </div>
       <div id="tableBody"></div>
     </section>
+
+    <div id="batchBar" class="batch-bar" role="region" aria-label="Batch sync actions">
+      <span id="batchCount" class="batch-count">0 selected</span>
+      <div class="batch-divider"></div>
+      <button id="moveToSyncBtn" class="batch-btn sync" type="button">Move to Sync</button>
+      <button id="moveToLocalBtn" class="batch-btn local" type="button">Move to Local</button>
+      <button id="batchClearBtn" class="batch-clear" type="button">Clear</button>
+    </div>
 
     <footer class="sync-footer" id="syncFooter" hidden>
       <div class="sync-status">
