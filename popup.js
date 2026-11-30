@@ -2,6 +2,7 @@ const STORAGE_KEY = "blink_shortcuts";
 const UNDO_MS = 3000;
 
 const manageBtn = document.getElementById("manageBtn");
+const closeBtn = document.getElementById("closeBtn");
 const slugInput = document.getElementById("slugInput");
 const urlInput = document.getElementById("urlInput");
 const saveBtn = document.getElementById("saveBtn");
@@ -20,8 +21,29 @@ let editingOriginalSlug = null;
 let pendingUndo = null;
 let toastTimer = null;
 
+function requestClose() {
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: "BLINK_CLOSE" }, "*");
+  } else {
+    window.close();
+  }
+}
+
+closeBtn.addEventListener("click", requestClose);
+
 manageBtn.addEventListener("click", () => {
-  chrome.runtime.openOptionsPage();
+  chrome.runtime.sendMessage({ type: "OPEN_OPTIONS" });
+  requestClose();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (editingOriginalSlug) {
+      exitEditMode();
+    } else {
+      requestClose();
+    }
+  }
 });
 
 function normalizeSlug(raw) {
@@ -224,6 +246,7 @@ function render() {
     row.title = `Open ${item.url} in a new tab`;
     row.addEventListener("click", () => {
       chrome.tabs.create({ url: getBaseUrl(item.url) });
+      requestClose();
     });
 
     const left = document.createElement("div");
@@ -323,10 +346,17 @@ form.addEventListener("submit", async (e) => {
 searchInput.addEventListener("input", render);
 
 async function prefillFromActiveTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (tab?.url && /^https?:\/\//.test(tab.url) && !tab.url.startsWith("http://b/")) {
-    urlInput.value = tab.url;
-    slugInput.value = suggestSlugFromTab(tab);
+  const paramUrl = new URLSearchParams(window.location.search).get("pageUrl");
+  let pageUrl = paramUrl;
+
+  if (!pageUrl) {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    pageUrl = tab?.url || "";
+  }
+
+  if (pageUrl && /^https?:\/\//.test(pageUrl) && !pageUrl.startsWith("http://b/")) {
+    urlInput.value = pageUrl;
+    slugInput.value = suggestSlugFromTab({ url: pageUrl });
     slugInput.focus();
     slugInput.select();
   }

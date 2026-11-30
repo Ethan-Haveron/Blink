@@ -289,12 +289,43 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
-// Direct message API for popup.js and notfound.js
+function canInjectOverlay(url) {
+  if (!url) return false;
+  if (!/^https?:\/\//i.test(url)) return false;
+  if (/^https?:\/\/(chrome\.google\.com\/webstore|chromewebstore\.google\.com)/i.test(url)) {
+    return false;
+  }
+  return true;
+}
+
+// Toggle the floating Blink card when clicking the toolbar icon (or pressing Alt+B).
+// Falls back to the full Shortcuts options page on restricted tabs like New Tab or chrome://.
+chrome.action.onClicked.addListener(async (tab) => {
+  if (!tab?.id || !canInjectOverlay(tab.url)) {
+    chrome.runtime.openOptionsPage();
+    return;
+  }
+
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ["overlay.js"]
+    });
+  } catch {
+    chrome.runtime.openOptionsPage();
+  }
+});
+
+// Direct message API for popup.js, options.js, and notfound.js
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.type === "SYNC_RULES") {
     syncRules()
       .then(() => sendResponse({ ok: true }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
+  }
+  if (msg?.type === "OPEN_OPTIONS") {
+    chrome.runtime.openOptionsPage();
+    sendResponse({ ok: true });
   }
 });
