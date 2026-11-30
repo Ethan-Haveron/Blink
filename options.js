@@ -26,6 +26,7 @@ const toastBar = document.getElementById("toastBar");
 
 let shortcuts = [];
 let editingOriginalSlug = null;
+let lastFocusedEl = null;
 let pendingUndo = null;
 let toastTimer = null;
 
@@ -309,22 +310,31 @@ function render() {
 
 // Modal controls
 function openModal(item = null) {
+  lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   editingOriginalSlug = item ? item.slug : null;
   modalTitle.textContent = item ? "Edit shortcut" : "Create shortcut";
   modalSubmit.textContent = item ? "Save" : "Create";
   modalSlug.value = item ? item.slug : "";
   modalUrl.value = item ? item.url : "";
 
+  modalBackdrop.inert = false;
   modalBackdrop.classList.add("open");
-  modalBackdrop.setAttribute("aria-hidden", "false");
   modalSlug.focus();
   if (item) modalSlug.select();
 }
 
 function closeModal() {
+  if (modalBackdrop.contains(document.activeElement)) {
+    document.activeElement.blur();
+  }
   modalBackdrop.classList.remove("open");
-  modalBackdrop.setAttribute("aria-hidden", "true");
+  modalBackdrop.inert = true;
   editingOriginalSlug = null;
+
+  if (lastFocusedEl && lastFocusedEl.isConnected) {
+    lastFocusedEl.focus();
+  }
+  lastFocusedEl = null;
 }
 
 createBtn.addEventListener("click", () => openModal());
