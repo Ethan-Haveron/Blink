@@ -6,26 +6,38 @@ const RULE_ID_ROOT = 1;
 const RULE_ID_CATCHALL = 2;
 const RULE_ID_SHORTCUT_START = 10;
 
+const PLACEHOLDER_RE = /\{[a-zA-Z0-9_-]+\}/g;
+
 const DEFAULT_SHORTCUTS = [
   {
     slug: "docs",
     url: "https://docs.google.com",
-    description: "Google Docs",
     createdAt: Date.now()
   },
   {
     slug: "gh",
-    url: "https://github.com/{1}",
-    description: "GitHub user or repo (try b/gh/torvalds)",
+    url: "https://github.com/{repo}",
     createdAt: Date.now()
   },
   {
     slug: "mail",
     url: "https://mail.google.com",
-    description: "Gmail",
     createdAt: Date.now()
   }
 ];
+
+function hasPlaceholder(url) {
+  return /\{[a-zA-Z0-9_-]+\}/.test(url);
+}
+
+function getBaseUrl(url) {
+  if (!hasPlaceholder(url)) return url;
+  return (
+    url
+      .replace(/[#?][^#?]*\{[a-zA-Z0-9_-]+\}.*$/, "")
+      .replace(/\/?\{[a-zA-Z0-9_-]+\}.*$/, "") || url
+  );
+}
 
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -82,14 +94,14 @@ async function rebuildRules(shortcutsOverride) {
   const addRules = [];
   let nextId = RULE_ID_SHORTCUT_START;
 
-  // 1. Bare `b/` opens the Blink dashboard
+  // 1. Bare `b/` opens the Blink options/dashboard page
   addRules.push({
     id: RULE_ID_ROOT,
     priority: 5,
     action: {
       type: "redirect",
       redirect: {
-        extensionPath: "/popup.html?mode=full"
+        extensionPath: "/options.html"
       }
     },
     condition: {
@@ -125,9 +137,9 @@ async function rebuildRules(shortcutsOverride) {
 
     const escapedSlug = escapeRegex(slug);
 
-    if (url.includes("{1}")) {
+    if (hasPlaceholder(url)) {
       // Dynamic shortcut, e.g. `b/gh/vercel` -> `https://github.com/vercel`
-      const substitution = url.replace(/\{1\}/g, "\\1");
+      const substitution = url.replace(PLACEHOLDER_RE, "\\1");
       addRules.push({
         id: nextId++,
         priority: 20,
@@ -144,15 +156,15 @@ async function rebuildRules(shortcutsOverride) {
         }
       });
 
-      // Also support bare `b/gh` by stripping `{1}` cleanly
-      const baseFallback = url.replace(/\/?\{1\}.*$/, "");
+      // Also support bare `b/gh` by opening the base URL cleanly
+      const baseFallback = getBaseUrl(url);
       addRules.push({
         id: nextId++,
         priority: 15,
         action: {
           type: "redirect",
           redirect: {
-            url: baseFallback || url
+            url: baseFallback
           }
         },
         condition: {
@@ -194,26 +206,25 @@ async function rebuildRules(shortcutsOverride) {
 function resolveBlinkPath(rawPath, shortcuts) {
   const cleaned = normalizeSlug(rawPath);
   if (!cleaned) {
-    return chrome.runtime.getURL("popup.html?mode=full");
+    return chrome.runtime.getURL("options.html");
   }
 
   // Exact match first
   const exact = shortcuts.find((s) => normalizeSlug(s.slug) === cleaned);
   if (exact) {
-    const url = normalizeUrl(exact.url);
-    return url.includes("{1}") ? url.replace(/\/?\{1\}.*$/, "") : url;
+    return getBaseUrl(normalizeUrl(exact.url));
   }
 
-  // Dynamic `{1}` prefix match (e.g. `gh/torvalds` matches `gh`)
+  // Dynamic placeholder match (e.g. `gh/torvalds` matches `gh` -> `https://github.com/{repo}`)
   for (const item of shortcuts) {
     const slug = normalizeSlug(item.slug);
     const url = normalizeUrl(item.url);
-    if (url.includes("{1}") && cleaned.startsWith(slug + "/")) {
+    if (hasPlaceholder(url) && cleaned.startsWith(slug + "/")) {
       const rest = rawPath
         .trim()
         .replace(/^b\//i, "")
         .slice(slug.length + 1);
-      return url.replace(/\{1\}/g, rest);
+      return url.replace(PLACEHOLDER_RE, rest);
     }
   }
 

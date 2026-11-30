@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shortcuts — Blink (b/link)</title>
+  <style>
+    :root {
+      --bg: #0e1015;
+      --surface: #171a22;
+      --surface-hover: #1e222d;
+      --border: #272c3a;
+      --border-strong: #363d52;
+      --text: #eef1f7;
+      --muted: #8b94a8;
+      --accent: #6ee7b7;
+      --accent-soft: rgba(110, 231, 183, 0.13);
+      --accent-ink: #082018;
+      --danger: #f87171;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 40px 24px 80px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-pill {
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 7px;
+      letter-spacing: -0.02em;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      position: relative;
+    }
+
+    .search-wrap {
+      position: relative;
+      width: 260px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px 9px 34px;
+      color: var(--text);
+      font-size: 13px;
+      transition: border-color 0.12s ease;
+    }
+
+    .search-input:focus,
+    .field-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: none;
+      border-radius: 9px;
+      padding: 9px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.12s ease;
+    }
+
+    .btn-primary:hover { opacity: 0.9; }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .btn-secondary:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .menu-btn {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .menu-btn:hover,
+    .menu-btn[aria-expanded="true"] {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      min-width: 175px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 6px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      z-index: 30;
+      display: none;
+    }
+
+    .dropdown.open { display: block; }
+
+    .dropdown-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      background: transparent;
+      border: none;
+      border-radius: 7px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .dropdown-item:hover { background: var(--surface-hover); }
+
+    /* Table card */
+    .table-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .table-head,
+    .table-row {
+      display: grid;
+      grid-template-columns: minmax(200px, 270px) 1fr 84px;
+      align-items: center;
+      gap: 16px;
+      padding: 0 20px;
+    }
+
+    .table-head {
+      height: 44px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .table-row {
+      min-height: 56px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .table-row:last-child { border-bottom: none; }
+    .table-row:hover { background: var(--surface-hover); }
+
+    .col-shortcut {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .favicon-tile {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .favicon-tile.fallback {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+    }
+
+    .favicon-tile img {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .slug-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .slug-text .prefix { color: var(--accent); }
+
+    .col-destination {
+      min-width: 0;
+      color: var(--muted);
+      font-size: 13.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .var-token {
+      color: var(--accent);
+      background: var(--accent-soft);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+
+    .col-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+
+    .row-btn {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .row-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border-strong);
+    }
+
+    .row-btn.delete:hover {
+      color: var(--danger);
+      background: rgba(248, 113, 113, 0.09);
+      border-color: rgba(248, 113, 113, 0.35);
+    }
+
+    .empty-state {
+      padding: 56px 24px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .empty-state p { margin-bottom: 14px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 9, 13, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      place-items: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .modal-body { padding: 20px 22px 22px; }
+
+    .slug-field {
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .slug-field:focus-within { border-color: var(--accent); }
+
+    .slug-field-prefix {
+      padding: 0 4px 0 13px;
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 14px;
+      user-select: none;
+    }
+
+    .slug-field input {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 11px 12px 11px 2px;
+      flex: 1;
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .slug-field input:focus { outline: none; }
+
+    .field-input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .field-hint code {
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* Countdown Undo Toast */
+    .toast-host {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      pointer-events: none;
+    }
+
+    .toast {
+      position: relative;
+      min-width: 260px;
+      background: #1b202b;
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .toast-text { font-size: 13px; color: var(--text); }
+
+    .toast-undo {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(110, 231, 183, 0.3);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .toast-undo:hover { background: var(--accent); color: var(--accent-ink); }
+
+    .toast-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    @keyframes shrinkBar {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+
+    @media (max-width: 680px) {
+      .table-head,
+      .table-row {
+        grid-template-columns: 1fr 76px;
+      }
+      .col-destination,
+      .head-destination { display: none; }
+      .search-wrap { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="title-group">
+        <span class="brand-pill">b/link</span>
+        <h1>Shortcuts</h1>
+      </div>
+
+      <div class="controls">
+        <div class="search-wrap">
+          <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="searchInput" class="search-input" type="text" placeholder="Search" autocomplete="off" />
+        </div>
+
+        <button id="createBtn" class="btn-primary" type="button">Create</button>
+
+        <button id="menuBtn" class="menu-btn" type="button" aria-label="More options" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="5" r="2"></circle>
+            <circle cx="12" cy="12" r="2"></circle>
+            <circle cx="12" cy="19" r="2"></circle>
+          </svg>
+        </button>
+
+        <div id="menuDropdown" class="dropdown" role="menu">
+          <button id="importBtn" class="dropdown-item" type="button" role="menuitem">Import JSON…</button>
+          <button id="exportBtn" class="dropdown-item" type="button" role="menuitem">Export JSON</button>
+        </div>
+        <input id="importFile" type="file" accept="application/json,.json" hidden />
+      </div>
+    </header>
+
+    <section class="table-card" aria-label="Saved shortcuts">
+      <div class="table-head">
+        <div>Shortcut</div>
+        <div class="head-destination">Destination</div>
+        <div></div>
+      </div>
+      <div id="tableBody"></div>
+    </section>
+  </div>
+
+  <!-- Create / Edit Modal -->
+  <div id="modalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <span class="brand-pill">b/</span>
+        <h2 id="modalTitle">Create shortcut</h2>
+      </div>
+      <form id="modalForm" class="modal-body">
+        <div class="slug-field">
+          <span class="slug-field-prefix">b/</span>
+          <input id="modalSlug" type="text" placeholder="shortcut-name" autocomplete="off" required />
+        </div>
+        <input id="modalUrl" class="field-input" type="text" placeholder="https://example.com" autocomplete="off" required />
+        <div class="field-hint">
+          Tip: use a placeholder like <code>{search}</code> or <code>{repo}</code> for dynamic paths.
+        </div>
+        <div class="modal-footer">
+          <button id="modalCancel" class="btn-secondary" type="button">Cancel</button>
+          <button id="modalSubmit" class="btn-primary" type="submit">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast + 3s Countdown Undo Bar -->
+  <div class="toast-host">
+    <div id="toast" class="toast" role="status" aria-live="polite">
+      <span id="toastText" class="toast-text"></span>
+      <button id="toastUndo" class="toast-undo" type="button" hidden>Undo</button>
+      <div id="toastBar" class="toast-bar"></div>
+    </div>
+  </div>
+
+  <script src="options.js"></script>
+</body>
+</html>

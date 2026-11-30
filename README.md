@@ -5,12 +5,13 @@ Open-source, zero-dependency Manifest V3 Chrome extension for instant `b/` URL s
 ## Features
 - **True address-bar shortcuts**: Type `b/docs` and hit **Enter**. `b/docs` stays clean in the address bar until you submit, then redirects in Chrome's network layer before DNS resolution (`declarativeNetRequest`).
 - **Search-hijack fallback**: If a fresh Chrome profile tries to search `b/docs` on Google/Bing/DuckDuckGo/Brave/Kagi instead of navigating to `http://b/docs`, Blink catches it immediately and redirects anyway.
-- **Dynamic `{1}` paths**: Map `b/gh` → `https://github.com/{1}`, then type `b/gh/torvalds` to jump straight to `https://github.com/torvalds`.
+- **Named dynamic paths**: Use any `{name}` placeholder—e.g. map `b/gh` → `https://github.com/{repo}` or `b/mail-search` → `https://mail.google.com/mail/u/#search/{search}`, then type `b/gh/torvalds`.
+- **Dedicated Shortcuts page (`options.html`)**: Clean table view with favicons, instant search, Create/Edit modal, row click to open in a new tab, 3-second shrinking-bar Undo on delete, and flexible JSON Import/Export under `⋮`.
+- **Quick Popup (`Alt+B`)**: Save your current tab in one second, search and launch shortcuts, or click **Manage >** to open the full Shortcuts page.
 - **Instant create on miss**: Typing an unknown `b/standup` opens a quick create card instead of a DNS error page.
-- **Chrome Sync + JSON backup**: Shortcuts sync automatically across your Chrome profiles, with one-click JSON import/export.
 
 ## Install locally (30 seconds)
-1. Put all 6 files (`manifest.json`, `background.js`, `popup.html`, `popup.js`, `notfound.html`, `notfound.js`) into a single folder named `blink-extension`.
+1. Put all 8 extension files (`manifest.json`, `background.js`, `options.html`, `options.js`, `popup.html`, `popup.js`, `notfound.html`, `notfound.js`) into a single folder named `blink-extension`.
 2. Open Chrome and go to `chrome://extensions`.
 3. Toggle **Developer mode** on (top right).
 4. Click **Load unpacked** and select your `blink-extension` folder.
@@ -19,6 +20,6 @@ Open-source, zero-dependency Manifest V3 Chrome extension for instant `b/` URL s
 Three starter shortcuts are included on install:
 - Type `b/docs` + Enter → Google Docs
 - Type `b/gh/vercel` + Enter → `https://github.com/vercel`
-- Type `b/` + Enter → Full-page Blink dashboard
+- Type `b/` + Enter → Full Shortcuts manager (`options.html`)
 - Type `b/anything-new` + Enter → Instant create page
 - Press **Alt+B** on any website to save the current tab as a `b/` link in one second.

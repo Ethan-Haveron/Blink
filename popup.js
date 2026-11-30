@@ -1,30 +1,28 @@
 const STORAGE_KEY = "blink_shortcuts";
+const UNDO_MS = 3000;
 
+const manageBtn = document.getElementById("manageBtn");
 const slugInput = document.getElementById("slugInput");
 const urlInput = document.getElementById("urlInput");
+const saveBtn = document.getElementById("saveBtn");
+const cancelBtn = document.getElementById("cancelBtn");
 const searchInput = document.getElementById("searchInput");
 const form = document.getElementById("shortcutForm");
 const listEl = document.getElementById("shortcutList");
-const countLabel = document.getElementById("countLabel");
+
 const toastEl = document.getElementById("toast");
-const exportBtn = document.getElementById("exportBtn");
-const importBtn = document.getElementById("importBtn");
-const importFile = document.getElementById("importFile");
+const toastText = document.getElementById("toastText");
+const toastUndo = document.getElementById("toastUndo");
+const toastBar = document.getElementById("toastBar");
 
 let shortcuts = [];
+let editingOriginalSlug = null;
+let pendingUndo = null;
 let toastTimer = null;
 
-// Support full-page dashboard mode when navigating to `b/`
-if (new URLSearchParams(window.location.search).get("mode") === "full") {
-  document.body.classList.add("full-page");
-}
-
-function showToast(msg) {
-  toastEl.textContent = msg;
-  toastEl.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1600);
-}
+manageBtn.addEventListener("click", () => {
+  chrome.runtime.openOptionsPage();
+});
 
 function normalizeSlug(raw) {
   return String(raw || "")
@@ -42,6 +40,126 @@ function normalizeUrl(raw) {
   return "https://" + trimmed;
 }
 
+function getBaseUrl(url) {
+  if (!/\{[a-zA-Z0-9_-]+\}/.test(url)) return url;
+  return (
+    url
+      .replace(/[#?][^#?]*\{[a-zA-Z0-9_-]+\}.*$/, "")
+      .replace(/\/?\{[a-zA-Z0-9_-]+\}.*$/, "") || url
+  );
+}
+
+function getFaviconUrl(pageUrl) {
+  try {
+    const clean = getBaseUrl(pageUrl);
+    const u = new URL(chrome.runtime.getURL("/_favicon/"));
+    u.searchParams.set("pageUrl", clean);
+    u.searchParams.set("size", "32");
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
+function createGlobeSvg() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "13");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.innerHTML =
+    '<circle cx="12" cy="12" r="10"></circle>' +
+    '<line x1="2" y1="12" x2="22" y2="12"></line>' +
+    '<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>';
+  return svg;
+}
+
+function createPencilSvg() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "13");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.innerHTML = '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path>';
+  return svg;
+}
+
+function createTrashSvg() {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("width", "13");
+  svg.setAttribute("height", "13");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.innerHTML =
+    '<path d="M3 6h18"></path>' +
+    '<path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>' +
+    '<path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>';
+  return svg;
+}
+
+function buildFaviconTile(url) {
+  const tile = document.createElement("div");
+  tile.className = "favicon-tile";
+  const favUrl = getFaviconUrl(url);
+
+  if (!favUrl) {
+    tile.classList.add("fallback");
+    tile.appendChild(createGlobeSvg());
+    return tile;
+  }
+
+  const img = document.createElement("img");
+  img.src = favUrl;
+  img.alt = "";
+  img.addEventListener("error", () => {
+    tile.innerHTML = "";
+    tile.classList.add("fallback");
+    tile.appendChild(createGlobeSvg());
+  });
+  tile.appendChild(img);
+  return tile;
+}
+
+function showToast(message, { undoAction = null, duration = 1800 } = {}) {
+  clearTimeout(toastTimer);
+  pendingUndo = undoAction;
+
+  toastText.textContent = message;
+  toastUndo.hidden = !undoAction;
+
+  toastBar.style.animation = "none";
+  toastBar.style.transform = "scaleX(0)";
+  void toastBar.offsetWidth;
+
+  if (undoAction) {
+    toastBar.style.animation = `shrinkBar ${duration}ms linear forwards`;
+  }
+
+  toastEl.classList.add("show");
+  toastTimer = setTimeout(() => {
+    toastEl.classList.remove("show");
+    pendingUndo = null;
+  }, duration);
+}
+
+toastUndo.addEventListener("click", async () => {
+  if (!pendingUndo) return;
+  const fn = pendingUndo;
+  pendingUndo = null;
+  clearTimeout(toastTimer);
+  toastEl.classList.remove("show");
+  await fn();
+});
+
 function suggestSlugFromTab(tab) {
   if (!tab?.url || !/^https?:\/\//.test(tab.url)) return "";
   try {
@@ -52,6 +170,16 @@ function suggestSlugFromTab(tab) {
     return "";
   }
 }
+
+function exitEditMode() {
+  editingOriginalSlug = null;
+  saveBtn.textContent = "Create";
+  cancelBtn.hidden = true;
+  slugInput.value = "";
+  urlInput.value = "";
+}
+
+cancelBtn.addEventListener("click", exitEditMode);
 
 async function loadShortcuts() {
   const data = await chrome.storage.sync.get(STORAGE_KEY);
@@ -72,19 +200,20 @@ function render() {
       if (!query) return true;
       return (
         s.slug.toLowerCase().includes(query) ||
-        s.url.toLowerCase().includes(query) ||
-        (s.description || "").toLowerCase().includes(query)
+        `b/${s.slug}`.toLowerCase().includes(query) ||
+        s.url.toLowerCase().includes(query)
       );
     })
     .sort((a, b) => a.slug.localeCompare(b.slug));
 
-  countLabel.textContent = `${shortcuts.length} ${shortcuts.length === 1 ? "link" : "links"}`;
   listEl.innerHTML = "";
 
   if (!filtered.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = query ? `No shortcuts match "${query}".` : "No shortcuts yet. Add your first b/ link above.";
+    empty.textContent = query
+      ? `No shortcuts match "${query}".`
+      : "No shortcuts yet. Add your first b/ link above.";
     listEl.appendChild(empty);
     return;
   }
@@ -92,69 +221,75 @@ function render() {
   for (const item of filtered) {
     const row = document.createElement("div");
     row.className = "item";
+    row.title = `Open ${item.url} in a new tab`;
+    row.addEventListener("click", () => {
+      chrome.tabs.create({ url: getBaseUrl(item.url) });
+    });
+
+    const left = document.createElement("div");
+    left.className = "item-left";
+    left.appendChild(buildFaviconTile(item.url));
 
     const main = document.createElement("div");
     main.className = "item-main";
-    main.title = `Open ${item.url}`;
-    main.addEventListener("click", () => {
-      const target = item.url.includes("{1}")
-        ? item.url.replace(/\/?\{1\}.*$/, "")
-        : item.url;
-      chrome.tabs.create({ url: target });
-    });
 
     const slugDiv = document.createElement("div");
     slugDiv.className = "item-slug";
     const prefixSpan = document.createElement("span");
     prefixSpan.textContent = "b/";
-    slugDiv.appendChild(prefixSpan);
-    slugDiv.appendChild(document.createTextNode(item.slug));
-
-    if (item.url.includes("{1}")) {
-      const tag = document.createElement("span");
-      tag.className = "tag";
-      tag.textContent = "dynamic";
-      slugDiv.appendChild(tag);
-    }
+    slugDiv.append(prefixSpan, document.createTextNode(item.slug));
 
     const urlDiv = document.createElement("div");
     urlDiv.className = "item-url";
     urlDiv.textContent = item.url;
 
-    main.appendChild(slugDiv);
-    main.appendChild(urlDiv);
+    main.append(slugDiv, urlDiv);
+    left.appendChild(main);
 
     const actions = document.createElement("div");
     actions.className = "item-actions";
 
-    const copyBtn = document.createElement("button");
-    copyBtn.textContent = "Copy";
-    copyBtn.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(`b/${item.slug}`);
-      showToast(`Copied b/${item.slug}`);
-    });
-
     const editBtn = document.createElement("button");
-    editBtn.textContent = "Edit";
-    editBtn.addEventListener("click", () => {
+    editBtn.className = "row-btn";
+    editBtn.type = "button";
+    editBtn.title = `Edit b/${item.slug}`;
+    editBtn.appendChild(createPencilSvg());
+    editBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      editingOriginalSlug = item.slug;
       slugInput.value = item.slug;
       urlInput.value = item.url;
+      saveBtn.textContent = "Save";
+      cancelBtn.hidden = false;
       slugInput.focus();
       slugInput.select();
     });
 
     const delBtn = document.createElement("button");
-    delBtn.className = "del";
-    delBtn.textContent = "×";
-    delBtn.title = "Delete shortcut";
-    delBtn.addEventListener("click", async () => {
+    delBtn.className = "row-btn del";
+    delBtn.type = "button";
+    delBtn.title = `Delete b/${item.slug}`;
+    delBtn.appendChild(createTrashSvg());
+    delBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const deletedItem = { ...item };
       shortcuts = shortcuts.filter((s) => s.slug !== item.slug);
       await saveShortcuts();
-      showToast(`Deleted b/${item.slug}`);
+
+      showToast(`Deleted b/${deletedItem.slug}`, {
+        duration: UNDO_MS,
+        undoAction: async () => {
+          if (!shortcuts.some((s) => s.slug === deletedItem.slug)) {
+            shortcuts.push(deletedItem);
+            await saveShortcuts();
+            showToast(`Restored b/${deletedItem.slug}`);
+          }
+        }
+      });
     });
 
-    actions.append(copyBtn, editBtn, delBtn);
-    row.append(main, actions);
+    actions.append(editBtn, delBtn);
+    row.append(left, actions);
     listEl.appendChild(row);
   }
 }
@@ -165,67 +300,29 @@ form.addEventListener("submit", async (e) => {
   const url = normalizeUrl(urlInput.value);
   if (!slug || !url) return;
 
+  if (editingOriginalSlug && editingOriginalSlug !== slug) {
+    shortcuts = shortcuts.filter((s) => s.slug !== editingOriginalSlug);
+  }
+
   const existingIdx = shortcuts.findIndex((s) => normalizeSlug(s.slug) === slug);
   const record = { slug, url, createdAt: Date.now() };
+  const wasEditing = Boolean(editingOriginalSlug) || existingIdx >= 0;
 
   if (existingIdx >= 0) {
     shortcuts[existingIdx] = record;
-    showToast(`Updated b/${slug}`);
   } else {
     shortcuts.push(record);
-    showToast(`Saved b/${slug}`);
   }
 
   await saveShortcuts();
-  slugInput.value = "";
-  urlInput.value = "";
+  showToast(wasEditing ? `Saved b/${slug}` : `Created b/${slug}`);
+  exitEditMode();
   slugInput.focus();
 });
 
 searchInput.addEventListener("input", render);
 
-exportBtn.addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(shortcuts, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "blink-shortcuts.json";
-  a.click();
-  URL.revokeObjectURL(url);
-  showToast("Exported JSON");
-});
-
-importBtn.addEventListener("click", () => importFile.click());
-
-importFile.addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  try {
-    const parsed = JSON.parse(await file.text());
-    if (!Array.isArray(parsed)) throw new Error("Expected JSON array");
-    const bySlug = new Map(shortcuts.map((s) => [normalizeSlug(s.slug), s]));
-    let added = 0;
-    for (const item of parsed) {
-      const slug = normalizeSlug(item.slug);
-      const url = normalizeUrl(item.url);
-      if (slug && url) {
-        bySlug.set(slug, { slug, url, createdAt: item.createdAt || Date.now() });
-        added++;
-      }
-    }
-    shortcuts = Array.from(bySlug.values());
-    await saveShortcuts();
-    showToast(`Imported ${added} links`);
-  } catch {
-    showToast("Invalid JSON file");
-  } finally {
-    importFile.value = "";
-  }
-});
-
-// Pre-fill active tab URL when opened as the browser toolbar popup
 async function prefillFromActiveTab() {
-  if (document.body.classList.contains("full-page")) return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.url && /^https?:\/\//.test(tab.url) && !tab.url.startsWith("http://b/")) {
     urlInput.value = tab.url;

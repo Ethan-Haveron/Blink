@@ -35,6 +35,15 @@ function normalizeUrl(raw) {
   return "https://" + trimmed;
 }
 
+function getBaseUrl(url) {
+  if (!/\{[a-zA-Z0-9_-]+\}/.test(url)) return url;
+  return (
+    url
+      .replace(/[#?][^#?]*\{[a-zA-Z0-9_-]+\}.*$/, "")
+      .replace(/\/?\{[a-zA-Z0-9_-]+\}.*$/, "") || url
+  );
+}
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const slug = normalizeSlug(slugField.value);
@@ -55,12 +64,11 @@ form.addEventListener("submit", async (e) => {
   await chrome.storage.sync.set({ [STORAGE_KEY]: shortcuts });
   await chrome.runtime.sendMessage({ type: "SYNC_RULES" });
 
-  const destination = url.includes("{1}") ? url.replace(/\/?\{1\}.*$/, "") : url;
-  window.location.replace(destination);
+  window.location.replace(getBaseUrl(url));
 });
 
 dashboardBtn.addEventListener("click", () => {
-  window.location.href = chrome.runtime.getURL("popup.html?mode=full");
+  window.location.href = chrome.runtime.getURL("options.html");
 });
 
 // Show close matches if the user mistyped an existing shortcut
@@ -77,7 +85,7 @@ async function loadSuggestions() {
   for (const item of matches) {
     const a = document.createElement("a");
     a.className = "sug-chip";
-    a.href = item.url.includes("{1}") ? item.url.replace(/\/?\{1\}.*$/, "") : item.url;
+    a.href = getBaseUrl(item.url);
     const prefix = document.createElement("span");
     prefix.textContent = "b/";
     a.append(prefix, document.createTextNode(item.slug));

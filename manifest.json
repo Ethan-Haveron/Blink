@@ -7,7 +7,10 @@
     "storage",
     "declarativeNetRequest",
     "webNavigation",
-    "tabs"
+    "tabs",
+    "favicon",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "http://b/*",
@@ -17,9 +20,9 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "Blink — b/link shortcuts",
-    "default_popup": "popup.html"
+    "default_title": "Blink — b/link shortcuts"
   },
+  "options_page": "options.html",
   "commands": {
     "_execute_action": {
       "suggested_key": {
@@ -31,7 +34,14 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["notfound.html", "notfound.js", "popup.html", "popup.js"],
+      "resources": [
+        "options.html",
+        "options.js",
+        "notfound.html",
+        "notfound.js",
+        "popup.html",
+        "popup.js"
+      ],
       "matches": ["<all_urls>"]
     }
   ]

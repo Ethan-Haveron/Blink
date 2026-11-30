@@ -10,9 +10,11 @@
       --surface: #171a22;
       --surface-hover: #1e222d;
       --border: #272c3a;
+      --border-strong: #363d52;
       --text: #eef1f7;
       --muted: #8b94a8;
       --accent: #6ee7b7;
+      --accent-soft: rgba(110, 231, 183, 0.13);
       --accent-ink: #082018;
       --danger: #f87171;
       --radius: 10px;
@@ -32,25 +34,12 @@
       flex-direction: column;
     }
 
-    body.full-page {
-      width: 100%;
-      max-width: 680px;
-      max-height: none;
-      min-height: 100vh;
-      margin: 0 auto;
-      padding: 28px 20px;
-    }
-
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 16px 12px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
-    }
-
-    body.full-page header {
-      padding: 0 0 16px;
     }
 
     .brand {
@@ -66,70 +55,56 @@
       background: var(--accent);
       color: var(--accent-ink);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 800;
       padding: 2px 7px;
       border-radius: 6px;
     }
 
-    .header-actions {
-      display: flex;
-      gap: 6px;
-    }
-
-    .icon-btn {
-      background: var(--surface);
+    .manage-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: transparent;
+      border: none;
       color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 5px 8px;
-      font-size: 11px;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 7px;
       transition: all 0.12s ease;
     }
 
-    .icon-btn:hover {
+    .manage-btn:hover {
       color: var(--text);
-      border-color: #3a4257;
-      background: var(--surface-hover);
+      background: var(--surface);
     }
 
     .create-box {
-      padding: 12px 16px;
+      padding: 13px 16px;
       border-bottom: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.015);
-    }
-
-    body.full-page .create-box {
-      margin-top: 16px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-    }
-
-    .row {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 8px;
     }
 
     .slug-wrap {
       display: flex;
       align-items: center;
-      flex: 1;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
       overflow: hidden;
+      margin-bottom: 8px;
     }
 
     .slug-wrap:focus-within,
-    input:focus {
+    input.text-input:focus {
       border-color: var(--accent);
       outline: none;
     }
 
     .slug-prefix {
-      padding: 0 6px 0 10px;
+      padding: 0 3px 0 10px;
       color: var(--accent);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-weight: 700;
@@ -139,12 +114,14 @@
     .slug-wrap input {
       border: none;
       background: transparent;
-      padding: 8px 8px 8px 0;
+      padding: 8px 10px 8px 2px;
       flex: 1;
       color: var(--text);
       font-size: 13px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+
+    .slug-wrap input:focus { outline: none; }
 
     input.text-input {
       width: 100%;
@@ -156,12 +133,51 @@
       font-size: 13px;
     }
 
+    .form-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 9px;
+      gap: 8px;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .hint code {
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .secondary-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
     .primary-btn {
       background: var(--accent);
       color: var(--accent-ink);
       border: none;
       border-radius: 8px;
-      padding: 8px 14px;
+      padding: 7px 14px;
       font-weight: 700;
       font-size: 12px;
       cursor: pointer;
@@ -171,26 +187,8 @@
 
     .primary-btn:hover { opacity: 0.9; }
 
-    .hint {
-      font-size: 11px;
-      color: var(--muted);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 6px;
-    }
-
-    .hint code {
-      color: var(--accent);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
     .search-bar {
       padding: 10px 16px 6px;
-    }
-
-    body.full-page .search-bar {
-      padding: 16px 0 10px;
     }
 
     .list {
@@ -202,31 +200,57 @@
       gap: 6px;
     }
 
-    body.full-page .list {
-      padding: 4px 0 24px;
-    }
-
     .item {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 9px 11px;
+      padding: 9px 10px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
+      cursor: pointer;
       transition: border-color 0.12s ease, background 0.12s ease;
     }
 
     .item:hover {
-      border-color: #363d52;
+      border-color: var(--border-strong);
       background: var(--surface-hover);
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .favicon-tile {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .favicon-tile.fallback {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--muted);
+    }
+
+    .favicon-tile img {
+      width: 15px;
+      height: 15px;
+      display: block;
     }
 
     .item-main {
       min-width: 0;
       flex: 1;
-      cursor: pointer;
     }
 
     .item-slug {
@@ -234,22 +258,13 @@
       font-weight: 700;
       font-size: 13px;
       color: var(--text);
-      margin-bottom: 2px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      margin-bottom: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .item-slug span { color: var(--accent); }
-
-    .tag {
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--accent);
-      background: rgba(110, 231, 183, 0.12);
-      padding: 1px 5px;
-      border-radius: 4px;
-    }
 
     .item-url {
       font-size: 11px;
@@ -261,27 +276,29 @@
 
     .item-actions {
       display: flex;
-      gap: 4px;
+      gap: 2px;
       flex-shrink: 0;
     }
 
-    .item-actions button {
+    .row-btn {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
       background: transparent;
       border: 1px solid transparent;
       color: var(--muted);
       border-radius: 6px;
-      padding: 4px 7px;
-      font-size: 11px;
       cursor: pointer;
     }
 
-    .item-actions button:hover {
+    .row-btn:hover {
       color: var(--text);
       background: rgba(255, 255, 255, 0.06);
-      border-color: var(--border);
+      border-color: var(--border-strong);
     }
 
-    .item-actions button.del:hover {
+    .row-btn.del:hover {
       color: var(--danger);
       border-color: rgba(248, 113, 113, 0.35);
     }
@@ -289,63 +306,110 @@
     .empty {
       text-align: center;
       color: var(--muted);
-      padding: 36px 12px;
+      padding: 32px 12px;
       font-size: 12px;
     }
 
+    /* Toast with 3s shrinking bar */
     .toast {
       position: fixed;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: var(--accent);
-      color: var(--accent-ink);
-      font-weight: 700;
-      font-size: 11px;
-      padding: 6px 12px;
-      border-radius: 999px;
+      bottom: 10px;
+      left: 14px;
+      right: 14px;
+      background: #1b202b;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
       opacity: 0;
+      transform: translateY(8px);
       pointer-events: none;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, transform 0.15s ease;
     }
 
-    .toast.show { opacity: 1; }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .toast-text { font-size: 12px; color: var(--text); }
+
+    .toast-undo {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(110, 231, 183, 0.3);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .toast-undo:hover { background: var(--accent); color: var(--accent-ink); }
+
+    .toast-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 3px;
+      width: 100%;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    @keyframes shrinkBar {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <span class="brand-pill">b/link</span>
-      <span>Blink</span>
+      <span>Shortcuts</span>
     </div>
-    <div class="header-actions">
-      <button class="icon-btn" id="exportBtn" title="Export shortcuts as JSON">Export</button>
-      <button class="icon-btn" id="importBtn" title="Import shortcuts JSON">Import</button>
-      <input type="file" id="importFile" accept="application/json" hidden />
-    </div>
+    <button class="manage-btn" id="manageBtn" type="button">
+      <span>Manage</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </button>
   </header>
 
   <form class="create-box" id="shortcutForm">
-    <div class="row">
-      <div class="slug-wrap">
-        <span class="slug-prefix">b/</span>
-        <input id="slugInput" type="text" placeholder="docs" autocomplete="off" required />
-      </div>
-      <button class="primary-btn" type="submit" id="saveBtn">Save</button>
+    <div class="slug-wrap">
+      <span class="slug-prefix">b/</span>
+      <input id="slugInput" type="text" placeholder="shortcut-name" autocomplete="off" required />
     </div>
-    <input id="urlInput" class="text-input" type="text" placeholder="https://example.com or https://github.com/{1}" autocomplete="off" required />
-    <div class="hint">
-      <span>Tip: use <code>{1}</code> for dynamic paths</span>
-      <span id="countLabel">0 links</span>
+    <input id="urlInput" class="text-input" type="text" placeholder="shortcut-url" autocomplete="off" required />
+    <div class="form-footer">
+      <span class="hint">Use <code>{name}</code> for dynamic paths</span>
+      <div class="form-actions">
+        <button class="secondary-btn" type="button" id="cancelBtn" hidden>Cancel</button>
+        <button class="primary-btn" type="submit" id="saveBtn">Create</button>
+      </div>
     </div>
   </form>
 
   <div class="search-bar">
-    <input id="searchInput" class="text-input" type="text" placeholder="Filter shortcuts..." autocomplete="off" />
+    <input id="searchInput" class="text-input" type="text" placeholder="Search shortcuts..." autocomplete="off" />
   </div>
 
   <div class="list" id="shortcutList"></div>
-  <div class="toast" id="toast">Saved!</div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span class="toast-text" id="toastText"></span>
+    <button class="toast-undo" id="toastUndo" type="button" hidden>Undo</button>
+    <div class="toast-bar" id="toastBar"></div>
+  </div>
 
   <script src="popup.js"></script>
 </body>
