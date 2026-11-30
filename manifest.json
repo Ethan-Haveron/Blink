@@ -35,6 +35,7 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "storage.js",
         "options.html",
         "options.js",
         "notfound.html",

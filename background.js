@@ -1,4 +1,5 @@
-const STORAGE_KEY = "blink_shortcuts";
+importScripts("storage.js");
+
 const PREFIX = "b";
 
 // Rule ID ranges
@@ -6,7 +7,15 @@ const RULE_ID_ROOT = 1;
 const RULE_ID_CATCHALL = 2;
 const RULE_ID_SHORTCUT_START = 10;
 
-const PLACEHOLDER_RE = /\{[a-zA-Z0-9_-]+\}/g;
+const {
+  PLACEHOLDER_RE,
+  hasPlaceholder,
+  getBaseUrl,
+  normalizeSlug,
+  normalizeUrl,
+  ensureMigrated,
+  getShortcuts
+} = globalThis.BlinkStorage;
 
 const DEFAULT_SHORTCUTS = [
   {
@@ -26,49 +35,8 @@ const DEFAULT_SHORTCUTS = [
   }
 ];
 
-function hasPlaceholder(url) {
-  return /\{[a-zA-Z0-9_-]+\}/.test(url);
-}
-
-function getBaseUrl(url) {
-  if (!hasPlaceholder(url)) return url;
-  return (
-    url
-      .replace(/[#?][^#?]*\{[a-zA-Z0-9_-]+\}.*$/, "")
-      .replace(/\/?\{[a-zA-Z0-9_-]+\}.*$/, "") || url
-  );
-}
-
 function escapeRegex(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function normalizeSlug(raw) {
-  return String(raw || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^b\//i, "")
-    .replace(/^\/+|\/+$/g, "")
-    .replace(/\s+/g, "-");
-}
-
-function normalizeUrl(raw) {
-  const trimmed = String(raw || "").trim();
-  if (!trimmed) return "";
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
-    return trimmed;
-  }
-  return "https://" + trimmed;
-}
-
-async function getShortcuts() {
-  const data = await chrome.storage.sync.get(STORAGE_KEY);
-  return Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
-}
-
-async function setShortcuts(shortcuts) {
-  await chrome.storage.sync.set({ [STORAGE_KEY]: shortcuts });
-  await syncRules(shortcuts);
 }
 
 let syncQueue = Promise.resolve();
@@ -268,25 +236,20 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   chrome.tabs.update(details.tabId, { url: destination });
 });
 
-// Seed starter shortcuts on first install and rebuild rules on startup
+// Migrate existing data or seed starter shortcuts on install/update, and rebuild rules on startup
 chrome.runtime.onInstalled.addListener(async () => {
-  const data = await chrome.storage.sync.get(STORAGE_KEY);
-  if (!Array.isArray(data[STORAGE_KEY])) {
-    await setShortcuts(DEFAULT_SHORTCUTS);
-  } else {
-    await syncRules(data[STORAGE_KEY]);
-  }
-});
-
-chrome.runtime.onStartup.addListener(async () => {
+  await ensureMigrated(DEFAULT_SHORTCUTS);
   await syncRules();
 });
 
-// Keep rules synced if shortcuts change from another synced Chrome device
-chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "sync" && changes[STORAGE_KEY]) {
-    syncRules(changes[STORAGE_KEY].newValue || []);
-  }
+chrome.runtime.onStartup.addListener(async () => {
+  await ensureMigrated();
+  await syncRules();
+});
+
+// Keep rules synced if shortcuts change from another tab or synced Chrome device
+globalThis.BlinkStorage.onChanged(() => {
+  syncRules();
 });
 
 function canInjectOverlay(url) {
