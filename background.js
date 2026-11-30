@@ -14,7 +14,10 @@ const {
   normalizeSlug,
   normalizeUrl,
   ensureMigrated,
-  getShortcuts
+  getShortcuts,
+  saveShortcut,
+  deleteShortcut,
+  getSyncStats
 } = globalThis.BlinkStorage;
 
 const DEFAULT_SHORTCUTS = [
@@ -279,16 +282,77 @@ chrome.action.onClicked.addListener(async (tab) => {
   }
 });
 
-// Direct message API for popup.js, options.js, and notfound.js
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (msg?.type === "SYNC_RULES") {
+// Direct message API for overlay.js, options.js, and notfound.js.
+// Routing overlay storage calls through the service worker guarantees every read/write
+// shares the extension-origin navigator.locks lock inside storage.js.
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg?.type) return;
+
+  if (msg.type === "SYNC_RULES") {
     syncRules()
       .then(() => sendResponse({ ok: true }))
       .catch((err) => sendResponse({ ok: false, error: err.message }));
     return true;
   }
-  if (msg?.type === "OPEN_OPTIONS") {
+
+  if (msg.type === "OPEN_OPTIONS") {
     chrome.runtime.openOptionsPage();
     sendResponse({ ok: true });
+    return;
+  }
+
+  if (msg.type === "OPEN_URL") {
+    const targetUrl = normalizeUrl(msg.url);
+    if (!targetUrl) {
+      sendResponse({ ok: false, error: "Invalid URL" });
+      return;
+    }
+    const open = msg.newTab || !sender.tab?.id
+      ? chrome.tabs.create({ url: targetUrl })
+      : chrome.tabs.update(sender.tab.id, { url: targetUrl });
+    Promise.resolve(open)
+      .then(() => sendResponse({ ok: true }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (msg.type === "GET_SHORTCUTS") {
+    Promise.all([getShortcuts(), getSyncStats()])
+      .then(([shortcuts, stats]) => sendResponse({ ok: true, shortcuts, stats }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (msg.type === "GET_SYNC_STATS") {
+    getSyncStats()
+      .then((stats) => sendResponse({ ok: true, stats }))
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (msg.type === "SAVE_SHORTCUT") {
+    saveShortcut(msg.slug, msg.url, {
+      oldSlug: msg.oldSlug ?? null,
+      createdAt: msg.createdAt ?? Date.now(),
+      preferLocal: msg.preferLocal ?? null
+    })
+      .then(async (result) => {
+        await syncRules();
+        const [shortcuts, stats] = await Promise.all([getShortcuts(), getSyncStats()]);
+        sendResponse({ ok: true, result, shortcuts, stats });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
+  }
+
+  if (msg.type === "DELETE_SHORTCUT") {
+    deleteShortcut(msg.slug)
+      .then(async () => {
+        await syncRules();
+        const [shortcuts, stats] = await Promise.all([getShortcuts(), getSyncStats()]);
+        sendResponse({ ok: true, shortcuts, stats });
+      })
+      .catch((err) => sendResponse({ ok: false, error: err.message }));
+    return true;
   }
 });
