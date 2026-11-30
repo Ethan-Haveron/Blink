@@ -9,9 +9,10 @@ Open-source, zero-dependency Manifest V3 Chrome extension for instant `b/` URL s
 - **Dedicated Shortcuts page (`options.html`)**: Clean table view with favicons, instant search, Create/Edit modal, row click to open in a new tab, 3-second shrinking-bar Undo on delete, and flexible JSON Import/Export under `⋮`.
 - **Floating Quick Panel (`Alt+B` or toolbar icon)**: Drops in as a rounded floating card with breathing room on any webpage (like Prod or Fonts Ninja), with click-outside/`Esc` to close and automatic fallback to `options.html` on New Tab or `chrome://` pages.
 - **Instant create on miss**: Typing an unknown `b/standup` opens a quick create card instead of a DNS error page.
+- **Per-shortcut Chrome Sync + local overflow**: Each shortcut is stored in its own `chrome.storage.sync` key (`s:`) for conflict-free cross-device syncing (up to 500 synced shortcuts), with a local mirror and automatic local overflow if sync fills up.
 
 ## Install locally (30 seconds)
-1. Put all 9 extension files (`manifest.json`, `background.js`, `overlay.js`, `options.html`, `options.js`, `popup.html`, `popup.js`, `notfound.html`, `notfound.js`) into a single folder named `blink-extension`.
+1. Put all 10 extension files (`manifest.json`, `storage.js`, `background.js`, `overlay.js`, `options.html`, `options.js`, `popup.html`, `popup.js`, `notfound.html`, `notfound.js`) into a single folder named `blink-extension`.
 2. Open Chrome and go to `chrome://extensions`.
 3. Toggle **Developer mode** on (top right).
 4. Click **Load unpacked** and select your `blink-extension` folder.

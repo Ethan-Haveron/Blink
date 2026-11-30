@@ -1,4 +1,4 @@
-const STORAGE_KEY = "blink_shortcuts";
+const { normalizeSlug, normalizeUrl, getBaseUrl } = globalThis.BlinkStorage;
 const UNDO_MS = 3000;
 
 const manageBtn = document.getElementById("manageBtn");
@@ -45,31 +45,6 @@ document.addEventListener("keydown", (e) => {
     }
   }
 });
-
-function normalizeSlug(raw) {
-  return String(raw || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^b\//i, "")
-    .replace(/^\/+|\/+$/g, "")
-    .replace(/\s+/g, "-");
-}
-
-function normalizeUrl(raw) {
-  const trimmed = String(raw || "").trim();
-  if (!trimmed) return "";
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) return trimmed;
-  return "https://" + trimmed;
-}
-
-function getBaseUrl(url) {
-  if (!/\{[a-zA-Z0-9_-]+\}/.test(url)) return url;
-  return (
-    url
-      .replace(/[#?][^#?]*\{[a-zA-Z0-9_-]+\}.*$/, "")
-      .replace(/\/?\{[a-zA-Z0-9_-]+\}.*$/, "") || url
-  );
-}
 
 function getFaviconUrl(pageUrl) {
   try {
@@ -203,15 +178,16 @@ function exitEditMode() {
 
 cancelBtn.addEventListener("click", exitEditMode);
 
-async function loadShortcuts() {
-  const data = await chrome.storage.sync.get(STORAGE_KEY);
-  shortcuts = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
-  render();
+async function notifyRulesSync() {
+  try {
+    await chrome.runtime.sendMessage({ type: "SYNC_RULES" });
+  } catch {
+    // Background worker also syncs via BlinkStorage.onChanged
+  }
 }
 
-async function saveShortcuts() {
-  await chrome.storage.sync.set({ [STORAGE_KEY]: shortcuts });
-  await chrome.runtime.sendMessage({ type: "SYNC_RULES" });
+async function loadShortcuts() {
+  shortcuts = await globalThis.BlinkStorage.getShortcuts();
   render();
 }
 
@@ -296,17 +272,19 @@ function render() {
     delBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const deletedItem = { ...item };
-      shortcuts = shortcuts.filter((s) => s.slug !== item.slug);
-      await saveShortcuts();
+      await globalThis.BlinkStorage.deleteShortcut(deletedItem.slug);
+      await notifyRulesSync();
+      await loadShortcuts();
 
       showToast(`Deleted b/${deletedItem.slug}`, {
         duration: UNDO_MS,
         undoAction: async () => {
-          if (!shortcuts.some((s) => s.slug === deletedItem.slug)) {
-            shortcuts.push(deletedItem);
-            await saveShortcuts();
-            showToast(`Restored b/${deletedItem.slug}`);
-          }
+          await globalThis.BlinkStorage.saveShortcut(deletedItem.slug, deletedItem.url, {
+            createdAt: deletedItem.createdAt
+          });
+          await notifyRulesSync();
+          await loadShortcuts();
+          showToast(`Restored b/${deletedItem.slug}`);
         }
       });
     });
@@ -323,27 +301,26 @@ form.addEventListener("submit", async (e) => {
   const url = normalizeUrl(urlInput.value);
   if (!slug || !url) return;
 
-  if (editingOriginalSlug && editingOriginalSlug !== slug) {
-    shortcuts = shortcuts.filter((s) => s.slug !== editingOriginalSlug);
-  }
-
+  const oldSlug = editingOriginalSlug;
   const existingIdx = shortcuts.findIndex((s) => normalizeSlug(s.slug) === slug);
-  const record = { slug, url, createdAt: Date.now() };
-  const wasEditing = Boolean(editingOriginalSlug) || existingIdx >= 0;
+  const wasEditing = Boolean(oldSlug) || existingIdx >= 0;
 
-  if (existingIdx >= 0) {
-    shortcuts[existingIdx] = record;
+  const res = await globalThis.BlinkStorage.saveShortcut(slug, url, { oldSlug });
+  await notifyRulesSync();
+  await loadShortcuts();
+
+  if (res && !res.synced) {
+    showToast(`Saved b/${slug} locally (Sync full)`);
   } else {
-    shortcuts.push(record);
+    showToast(wasEditing ? `Saved b/${slug}` : `Created b/${slug}`);
   }
-
-  await saveShortcuts();
-  showToast(wasEditing ? `Saved b/${slug}` : `Created b/${slug}`);
   exitEditMode();
   slugInput.focus();
 });
 
 searchInput.addEventListener("input", render);
+
+globalThis.BlinkStorage.onChanged(loadShortcuts);
 
 async function prefillFromActiveTab() {
   const paramUrl = new URLSearchParams(window.location.search).get("pageUrl");

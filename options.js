@@ -1,4 +1,4 @@
-const STORAGE_KEY = "blink_shortcuts";
+const { normalizeSlug, normalizeUrl, getBaseUrl } = globalThis.BlinkStorage;
 const UNDO_MS = 3000;
 const PLACEHOLDER_SPLIT_RE = /(\{[a-zA-Z0-9_-]+\})/g;
 
@@ -10,6 +10,10 @@ const importBtn = document.getElementById("importBtn");
 const exportBtn = document.getElementById("exportBtn");
 const importFile = document.getElementById("importFile");
 const tableBody = document.getElementById("tableBody");
+const syncFooter = document.getElementById("syncFooter");
+const syncDot = document.getElementById("syncDot");
+const syncText = document.getElementById("syncText");
+const syncBytes = document.getElementById("syncBytes");
 
 const modalBackdrop = document.getElementById("modalBackdrop");
 const modalTitle = document.getElementById("modalTitle");
@@ -29,32 +33,6 @@ let editingOriginalSlug = null;
 let lastFocusedEl = null;
 let pendingUndo = null;
 let toastTimer = null;
-
-function normalizeSlug(raw) {
-  return String(raw || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^[a-z0-9_-]+\//i, (match) => (match.toLowerCase() === "b/" ? "" : match))
-    .replace(/^b\//i, "")
-    .replace(/^\/+|\/+$/g, "")
-    .replace(/\s+/g, "-");
-}
-
-function normalizeUrl(raw) {
-  const trimmed = String(raw || "").trim();
-  if (!trimmed) return "";
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) return trimmed;
-  return "https://" + trimmed;
-}
-
-function getBaseUrl(url) {
-  if (!/\{[a-zA-Z0-9_-]+\}/.test(url)) return url;
-  return (
-    url
-      .replace(/[#?][^#?]*\{[a-zA-Z0-9_-]+\}.*$/, "")
-      .replace(/\/?\{[a-zA-Z0-9_-]+\}.*$/, "") || url
-  );
-}
 
 function getFaviconUrl(pageUrl) {
   try {
@@ -189,16 +167,37 @@ toastUndo.addEventListener("click", async () => {
   await fn();
 });
 
-async function loadShortcuts() {
-  const data = await chrome.storage.sync.get(STORAGE_KEY);
-  shortcuts = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
-  render();
+async function notifyRulesSync() {
+  try {
+    await chrome.runtime.sendMessage({ type: "SYNC_RULES" });
+  } catch {
+    // Background worker will also react via BlinkStorage.onChanged
+  }
 }
 
-async function persistShortcuts() {
-  await chrome.storage.sync.set({ [STORAGE_KEY]: shortcuts });
-  await chrome.runtime.sendMessage({ type: "SYNC_RULES" });
+async function updateSyncFooter() {
+  try {
+    const stats = await globalThis.BlinkStorage.getSyncStats();
+    const kbUsed = (stats.bytesInUse / 1024).toFixed(1);
+    const kbQuota = Math.round(stats.quotaBytes / 1024);
+
+    syncDot.classList.toggle("warn", stats.isFull || stats.overflowCount > 0);
+    if (stats.overflowCount > 0) {
+      syncText.textContent = `${stats.syncedCount}/${stats.maxSyncItems} synced · ${stats.overflowCount} local only`;
+    } else {
+      syncText.textContent = `Synced across Chrome · ${stats.syncedCount}/${stats.maxSyncItems} links`;
+    }
+    syncBytes.textContent = `${kbUsed} / ${kbQuota} KB`;
+    syncFooter.hidden = false;
+  } catch {
+    syncFooter.hidden = true;
+  }
+}
+
+async function loadShortcuts() {
+  shortcuts = await globalThis.BlinkStorage.getShortcuts();
   render();
+  updateSyncFooter();
 }
 
 function render() {
@@ -258,6 +257,14 @@ function render() {
     slugText.append(prefix, document.createTextNode(item.slug));
     colShortcut.appendChild(slugText);
 
+    if (item.synced === false) {
+      const badge = document.createElement("span");
+      badge.className = "local-badge";
+      badge.textContent = "Local";
+      badge.title = "Chrome Sync quota reached — stored locally on this device";
+      colShortcut.appendChild(badge);
+    }
+
     // Destination column
     const colDest = document.createElement("div");
     colDest.className = "col-destination";
@@ -287,17 +294,19 @@ function render() {
     deleteBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       const deletedItem = { ...item };
-      shortcuts = shortcuts.filter((s) => s.slug !== item.slug);
-      await persistShortcuts();
+      await globalThis.BlinkStorage.deleteShortcut(deletedItem.slug);
+      await notifyRulesSync();
+      await loadShortcuts();
 
       showToast(`Deleted b/${deletedItem.slug}`, {
         duration: UNDO_MS,
         undoAction: async () => {
-          if (!shortcuts.some((s) => s.slug === deletedItem.slug)) {
-            shortcuts.push(deletedItem);
-            await persistShortcuts();
-            showToast(`Restored b/${deletedItem.slug}`);
-          }
+          await globalThis.BlinkStorage.saveShortcut(deletedItem.slug, deletedItem.url, {
+            createdAt: deletedItem.createdAt
+          });
+          await notifyRulesSync();
+          await loadShortcuts();
+          showToast(`Restored b/${deletedItem.slug}`);
         }
       });
     });
@@ -356,23 +365,19 @@ modalForm.addEventListener("submit", async (e) => {
   const url = normalizeUrl(modalUrl.value);
   if (!slug || !url) return;
 
-  // If renaming an existing shortcut, remove the old slug first
-  if (editingOriginalSlug && editingOriginalSlug !== slug) {
-    shortcuts = shortcuts.filter((s) => s.slug !== editingOriginalSlug);
-  }
-
-  const idx = shortcuts.findIndex((s) => s.slug === slug);
-  const record = { slug, url, createdAt: Date.now() };
-  if (idx >= 0) {
-    shortcuts[idx] = record;
-  } else {
-    shortcuts.push(record);
-  }
-
-  const wasEditing = Boolean(editingOriginalSlug);
+  const oldSlug = editingOriginalSlug;
+  const wasEditing = Boolean(oldSlug);
   closeModal();
-  await persistShortcuts();
-  showToast(wasEditing ? `Updated b/${slug}` : `Created b/${slug}`);
+
+  const res = await globalThis.BlinkStorage.saveShortcut(slug, url, { oldSlug });
+  await notifyRulesSync();
+  await loadShortcuts();
+
+  if (res && !res.synced) {
+    showToast(`Saved b/${slug} locally (Chrome Sync full)`);
+  } else {
+    showToast(wasEditing ? `Updated b/${slug}` : `Created b/${slug}`);
+  }
 });
 
 // Kebab menu (Import / Export JSON)
@@ -457,21 +462,16 @@ importFile.addEventListener("change", async (e) => {
     const extracted = parseImportedJson(parsed);
     if (!extracted.length) throw new Error("No valid shortcuts found");
 
-    const bySlug = new Map(shortcuts.map((s) => [s.slug, s]));
-    let importedCount = 0;
+    const { importedCount, localOnlyImported } = await globalThis.BlinkStorage.importShortcuts(extracted);
+    await notifyRulesSync();
+    await loadShortcuts();
 
-    for (const entry of extracted) {
-      const slug = normalizeSlug(entry.slug);
-      const url = normalizeUrl(entry.url);
-      if (slug && url) {
-        bySlug.set(slug, { slug, url, createdAt: Date.now() });
-        importedCount++;
-      }
+    const unit = importedCount === 1 ? "shortcut" : "shortcuts";
+    if (localOnlyImported > 0) {
+      showToast(`Imported ${importedCount} ${unit} (${localOnlyImported} local only)`);
+    } else {
+      showToast(`Imported ${importedCount} ${unit}`);
     }
-
-    shortcuts = Array.from(bySlug.values());
-    await persistShortcuts();
-    showToast(`Imported ${importedCount} ${importedCount === 1 ? "shortcut" : "shortcuts"}`);
   } catch {
     showToast("Could not read JSON file");
   } finally {
@@ -482,11 +482,6 @@ importFile.addEventListener("change", async (e) => {
 searchInput.addEventListener("input", render);
 
 // Live-sync if edited from the popup or another synced device
-chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "sync" && changes[STORAGE_KEY]) {
-    shortcuts = Array.isArray(changes[STORAGE_KEY].newValue) ? changes[STORAGE_KEY].newValue : [];
-    render();
-  }
-});
+globalThis.BlinkStorage.onChanged(loadShortcuts);
 
 loadShortcuts();

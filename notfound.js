@@ -1,11 +1,7 @@
-const STORAGE_KEY = "blink_shortcuts";
+const { normalizeSlug, normalizeUrl, getBaseUrl } = globalThis.BlinkStorage;
 
 const params = new URLSearchParams(window.location.search);
-const rawSlug = decodeURIComponent(params.get("slug") || "")
-  .trim()
-  .toLowerCase()
-  .replace(/^b\//i, "")
-  .replace(/^\/+|\/+$/g, "");
+const rawSlug = normalizeSlug(decodeURIComponent(params.get("slug") || ""));
 
 const slugBadge = document.getElementById("slugBadge");
 const slugField = document.getElementById("slugField");
@@ -19,50 +15,18 @@ slugBadge.textContent = `b/${rawSlug || "..."}`;
 slugField.value = rawSlug;
 document.title = `Create b/${rawSlug} — Blink`;
 
-function normalizeSlug(raw) {
-  return String(raw || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^b\//i, "")
-    .replace(/^\/+|\/+$/g, "")
-    .replace(/\s+/g, "-");
-}
-
-function normalizeUrl(raw) {
-  const trimmed = String(raw || "").trim();
-  if (!trimmed) return "";
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) return trimmed;
-  return "https://" + trimmed;
-}
-
-function getBaseUrl(url) {
-  if (!/\{[a-zA-Z0-9_-]+\}/.test(url)) return url;
-  return (
-    url
-      .replace(/[#?][^#?]*\{[a-zA-Z0-9_-]+\}.*$/, "")
-      .replace(/\/?\{[a-zA-Z0-9_-]+\}.*$/, "") || url
-  );
-}
-
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const slug = normalizeSlug(slugField.value);
   const url = normalizeUrl(urlField.value);
   if (!slug || !url) return;
 
-  const data = await chrome.storage.sync.get(STORAGE_KEY);
-  const shortcuts = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
-  const existingIdx = shortcuts.findIndex((s) => normalizeSlug(s.slug) === slug);
-  const record = { slug, url, createdAt: Date.now() };
-
-  if (existingIdx >= 0) {
-    shortcuts[existingIdx] = record;
-  } else {
-    shortcuts.push(record);
+  await globalThis.BlinkStorage.saveShortcut(slug, url);
+  try {
+    await chrome.runtime.sendMessage({ type: "SYNC_RULES" });
+  } catch {
+    // Background worker also syncs via BlinkStorage.onChanged
   }
-
-  await chrome.storage.sync.set({ [STORAGE_KEY]: shortcuts });
-  await chrome.runtime.sendMessage({ type: "SYNC_RULES" });
 
   window.location.replace(getBaseUrl(url));
 });
@@ -74,8 +38,7 @@ dashboardBtn.addEventListener("click", () => {
 // Show close matches if the user mistyped an existing shortcut
 async function loadSuggestions() {
   if (!rawSlug) return;
-  const data = await chrome.storage.sync.get(STORAGE_KEY);
-  const shortcuts = Array.isArray(data[STORAGE_KEY]) ? data[STORAGE_KEY] : [];
+  const shortcuts = await globalThis.BlinkStorage.getShortcuts();
   const matches = shortcuts
     .filter((s) => s.slug.includes(rawSlug) || rawSlug.includes(s.slug) || s.slug.startsWith(rawSlug[0]))
     .slice(0, 6);
