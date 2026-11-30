@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create b/link — Blink</title>
+  <style>
+    :root {
+      --bg: #0e1015;
+      --surface: #171a22;
+      --border: #272c3a;
+      --text: #eef1f7;
+      --muted: #8b94a8;
+      --accent: #6ee7b7;
+      --accent-ink: #082018;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .pill {
+      display: inline-block;
+      background: rgba(110, 231, 183, 0.14);
+      color: var(--accent);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 20px;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    p {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 14px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    button {
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .primary {
+      flex: 1;
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: none;
+    }
+
+    .secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .secondary:hover { color: var(--text); }
+
+    .suggestions {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+
+    .suggestions h2 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .sug-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sug-chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .sug-chip:hover { border-color: var(--accent); }
+    .sug-chip span { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="pill" id="slugBadge">b/...</div>
+    <h1>This shortcut doesn't exist yet</h1>
+    <p>Assign a URL to create it right now—next time you type it and hit Enter, Blink will take you straight there.</p>
+
+    <form id="createForm">
+      <label for="slugField">Shortcut</label>
+      <input id="slugField" type="text" required />
+
+      <label for="urlField">Destination URL</label>
+      <input id="urlField" type="text" placeholder="https://..." autofocus required />
+
+      <div class="actions">
+        <button class="primary" type="submit">Create &amp; Go</button>
+        <button class="secondary" type="button" id="dashboardBtn">All links</button>
+      </div>
+    </form>
+
+    <section class="suggestions" id="suggestionsBox">
+      <h2>Did you mean</h2>
+      <div class="sug-list" id="suggestionsList"></div>
+    </section>
+  </main>
+
+  <script src="notfound.js"></script>
+</body>
+</html>
