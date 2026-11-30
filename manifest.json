@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Blink (b/link)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open-source b/ shortcuts for your browser. Type b/docs and hit Enter to jump straight there.",
   "permissions": [
     "storage",
@@ -35,13 +35,12 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "overlay.css",
         "storage.js",
         "options.html",
         "options.js",
         "notfound.html",
-        "notfound.js",
-        "popup.html",
-        "popup.js"
+        "notfound.js"
       ],
       "matches": ["<all_urls>"]
     }

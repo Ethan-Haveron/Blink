@@ -1,178 +1,455 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Create b/link — Blink</title>
+  <title>Create shortcut — Blink</title>
   <style>
+    /* =========================================================================
+       FLOATING UTILITY DESIGN SYSTEM — TOKENS (Apple + shadcn/ui)
+       ========================================================================= */
     :root {
-      --bg: #0e1015;
-      --surface: #171a22;
-      --border: #272c3a;
-      --text: #eef1f7;
-      --muted: #8b94a8;
-      --accent: #6ee7b7;
-      --accent-ink: #082018;
+      --zinc-0: #ffffff;
+      --zinc-50: #fafafa;
+      --zinc-100: #f4f4f5;
+      --zinc-200: #e4e4e7;
+      --zinc-300: #d4d4d8;
+      --zinc-400: #a1a1aa;
+      --zinc-500: #71717a;
+      --zinc-600: #52525b;
+      --zinc-700: #3f3f46;
+      --zinc-800: #27272a;
+      --zinc-900: #18181b;
+      --zinc-950: #09090b;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+      --text-2xs: 11px;
+      --text-xs: 12px;
+      --text-sm: 13px;
+      --text-base: 14px;
+      --text-md: 15px;
+      --leading-tight: 1.3;
+      --leading-snug: 1.4;
+      --leading-normal: 1.45;
+
+      --space-0-5: 2px;
+      --space-1: 4px;
+      --space-1-5: 6px;
+      --space-2: 8px;
+      --space-2-5: 10px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+
+      --radius-panel: 16px;
+      --radius-card: 10px;
+      --radius-control: 6px;
+      --radius-badge: 4px;
+      --radius-pill: 9999px;
+
+      --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+      --duration-fast: 120ms;
+      --duration-base: 220ms;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root,
+    :root[data-theme="dark"] {
+      --surface-page: var(--zinc-950);
+      --surface-panel: rgba(24, 24, 27, 0.92);
+      --surface-card: rgba(39, 39, 42, 0.55);
+      --surface-muted: rgba(39, 39, 42, 0.95);
+      --surface-hover: rgba(255, 255, 255, 0.06);
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-default: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text-primary: var(--zinc-50);
+      --text-secondary: var(--zinc-400);
+      --text-muted: var(--zinc-500);
+      --accent: var(--zinc-50);
+      --accent-fg: var(--zinc-950);
+      --status-ok-bg: rgba(16, 185, 129, 0.14);
+      --status-ok-fg: #34d399;
+      --status-ok-border: rgba(16, 185, 129, 0.28);
+      --shadow-panel:
+        0 0 0 1px rgba(255, 255, 255, 0.1),
+        0 20px 44px -8px rgba(0, 0, 0, 0.6),
+        0 6px 14px -2px rgba(0, 0, 0, 0.35);
+    }
+
+    :root[data-theme="light"] {
+      --surface-page: var(--zinc-50);
+      --surface-panel: rgba(255, 255, 255, 0.92);
+      --surface-card: var(--zinc-0);
+      --surface-muted: var(--zinc-100);
+      --surface-hover: rgba(24, 24, 27, 0.045);
+      --border-subtle: rgba(24, 24, 27, 0.07);
+      --border-default: var(--zinc-200);
+      --border-strong: var(--zinc-300);
+      --text-primary: var(--zinc-900);
+      --text-secondary: var(--zinc-600);
+      --text-muted: var(--zinc-400);
+      --accent: var(--zinc-900);
+      --accent-fg: var(--zinc-0);
+      --status-ok-bg: rgba(16, 185, 129, 0.1);
+      --status-ok-fg: #047857;
+      --status-ok-border: rgba(16, 185, 129, 0.24);
+      --shadow-panel:
+        0 0 0 1px rgba(24, 24, 27, 0.08),
+        0 12px 32px -4px rgba(24, 24, 27, 0.14),
+        0 4px 10px -2px rgba(24, 24, 27, 0.06);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     body {
       min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--surface-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: var(--text-sm);
+      line-height: var(--leading-normal);
       display: grid;
       place-items: center;
-      padding: 24px;
+      padding: var(--space-6);
+      -webkit-font-smoothing: antialiased;
     }
 
     .card {
       width: 100%;
-      max-width: 480px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 28px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      max-width: 440px;
+      background: var(--surface-panel);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border-radius: var(--radius-panel);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+      animation: enter var(--duration-base) var(--ease-out);
     }
 
-    .pill {
-      display: inline-block;
-      background: rgba(110, 231, 183, 0.14);
-      color: var(--accent);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border-radius: var(--radius-control);
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
       font-weight: 700;
-      font-size: 13px;
-      padding: 4px 10px;
-      border-radius: 8px;
-      margin-bottom: 14px;
+      display: grid;
+      place-items: center;
+      letter-spacing: -0.04em;
+    }
+
+    .brand-mark-slash { color: var(--status-ok-fg); }
+
+    .brand-name {
+      font-size: var(--text-base);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-control);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition:
+        background var(--duration-fast) var(--ease-out),
+        color var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out);
+    }
+
+    .icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+    .icon-btn:active { transform: scale(0.94); }
+
+    .card-body {
+      padding: var(--space-5) var(--space-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .intro {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+
+    .slug-badge {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      padding: var(--space-1) var(--space-2-5);
+      border-radius: var(--radius-pill);
+      background: var(--status-ok-bg);
+      color: var(--status-ok-fg);
+      border: 1px solid var(--status-ok-border);
     }
 
     h1 {
-      font-size: 20px;
+      font-size: 18px;
+      font-weight: 600;
       letter-spacing: -0.02em;
-      margin-bottom: 6px;
+      line-height: var(--leading-tight);
     }
 
-    p {
-      color: var(--muted);
-      font-size: 13px;
-      line-height: 1.5;
-      margin-bottom: 20px;
+    .desc {
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+      line-height: var(--leading-normal);
     }
 
-    label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 6px;
+    .form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
     }
 
-    input {
-      width: 100%;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 12px;
-      color: var(--text);
-      font-size: 14px;
-      margin-bottom: 14px;
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
     }
 
-    input:focus {
+    .field-label {
+      font-size: var(--text-2xs);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .slug-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--surface-muted);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-control);
+      overflow: hidden;
+      transition: border-color var(--duration-fast) var(--ease-out);
+    }
+
+    .slug-wrap:focus-within { border-color: var(--status-ok-border); }
+
+    .slug-prefix {
+      padding: 0 var(--space-1) 0 var(--space-2-5);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      color: var(--status-ok-fg);
+      user-select: none;
+    }
+
+    .slug-wrap input {
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      padding: var(--space-2) var(--space-2-5) var(--space-2) 0;
+      flex: 1;
       outline: none;
-      border-color: var(--accent);
     }
+
+    .input {
+      width: 100%;
+      background: var(--surface-muted);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-control);
+      padding: var(--space-2) var(--space-2-5);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      outline: none;
+      transition: border-color var(--duration-fast) var(--ease-out);
+    }
+
+    .input::placeholder,
+    .slug-wrap input::placeholder { color: var(--text-muted); }
+
+    .input:focus { border-color: var(--status-ok-border); }
 
     .actions {
       display: flex;
-      gap: 10px;
-      margin-top: 4px;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-2);
+      padding-top: var(--space-1);
     }
 
-    button {
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-size: 13px;
-      font-weight: 700;
+    .btn {
+      height: 32px;
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition:
+        background var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out),
+        opacity var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out);
     }
 
-    .primary {
-      flex: 1;
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn:active { transform: scale(0.97); }
+
+    .btn--primary {
       background: var(--accent);
-      color: var(--accent-ink);
-      border: none;
+      color: var(--accent-fg);
+      border-color: var(--accent);
+      font-weight: 600;
     }
 
-    .secondary {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border);
+    .btn--primary:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      opacity: 0.9;
     }
-
-    .secondary:hover { color: var(--text); }
 
     .suggestions {
-      margin-top: 22px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
       display: none;
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border-subtle);
     }
 
-    .suggestions h2 {
-      font-size: 11px;
+    .suggestions-title {
+      font-size: var(--text-2xs);
+      font-weight: 600;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-      margin-bottom: 10px;
+      color: var(--text-muted);
+      margin-bottom: var(--space-2);
     }
 
-    .sug-list {
+    .suggestions-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: var(--space-1-5);
     }
 
     .sug-chip {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 500;
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-control);
+      border: 1px solid var(--border-default);
+      background: var(--surface-card);
+      color: var(--text-primary);
       text-decoration: none;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      padding: 6px 10px;
-      border-radius: 8px;
+      transition:
+        background var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out),
+        transform var(--duration-fast) var(--ease-out);
     }
 
-    .sug-chip:hover { border-color: var(--accent); }
-    .sug-chip span { color: var(--accent); }
+    .sug-chip span {
+      color: var(--status-ok-fg);
+      font-weight: 700;
+    }
+
+    .sug-chip:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .sug-chip:active { transform: scale(0.97); }
   </style>
 </head>
 <body>
   <main class="card">
-    <div class="pill" id="slugBadge">b/...</div>
-    <h1>This shortcut doesn't exist yet</h1>
-    <p>Assign a URL to create it right now—next time you type it and hit Enter, Blink will take you straight there.</p>
-
-    <form id="createForm">
-      <label for="slugField">Shortcut</label>
-      <input id="slugField" type="text" required />
-
-      <label for="urlField">Destination URL</label>
-      <input id="urlField" type="text" placeholder="https://..." autofocus required />
-
-      <div class="actions">
-        <button class="primary" type="submit">Create &amp; Go</button>
-        <button class="secondary" type="button" id="dashboardBtn">All links</button>
+    <header class="card-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">b<span class="brand-mark-slash">/</span></div>
+        <span class="brand-name">Blink</span>
       </div>
-    </form>
+      <button id="themeBtn" class="icon-btn" type="button" title="Toggle theme" aria-label="Toggle theme">
+        <svg id="themeIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path><path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path><path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+      </button>
+    </header>
 
-    <section class="suggestions" id="suggestionsBox">
-      <h2>Did you mean</h2>
-      <div class="sug-list" id="suggestionsList"></div>
-    </section>
+    <div class="card-body">
+      <div class="intro">
+        <span class="slug-badge" id="slugBadge">b/...</span>
+        <h1>This shortcut doesn&rsquo;t exist yet</h1>
+        <p class="desc">Point it to a URL below to save it and jump straight there.</p>
+      </div>
+
+      <form id="createForm" class="form">
+        <div class="field">
+          <label class="field-label" for="slugField">Shortcut</label>
+          <div class="slug-wrap">
+            <span class="slug-prefix">b/</span>
+            <input id="slugField" type="text" placeholder="docs" autocomplete="off" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="urlField">Destination URL</label>
+          <input id="urlField" class="input" type="text" placeholder="https://example.com" autocomplete="off" required autofocus />
+        </div>
+
+        <div class="actions">
+          <button id="dashboardBtn" class="btn" type="button">All Shortcuts</button>
+          <button class="btn btn--primary" type="submit">Create &amp; Go</button>
+        </div>
+      </form>
+
+      <section id="suggestionsBox" class="suggestions" aria-label="Similar shortcuts">
+        <div class="suggestions-title">Did you mean</div>
+        <div id="suggestionsList" class="suggestions-list"></div>
+      </section>
+    </div>
   </main>
 
   <script src="storage.js"></script>
