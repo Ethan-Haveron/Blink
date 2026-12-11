@@ -1,6 +1,6 @@
 # Blink design system
 
-Status: **target spec, not yet implemented.** Written 2026-12-11 on the `cleanup` branch (extension version 0.2.1). The code still uses three separate token schemes (see section 3). Pull request 2 (`tokens`) replaces them with the single scheme below.
+Status: **tokens implemented in 0.3.0** (`tokens.css`). Spec written 2026-12-11. All three surfaces now use the single token scheme below. Component layouts are still the old ones: spacing in `options.css` is raw px, the panel is 396px wide, and rows, filters and forms are rebuilt in later pull requests (see `HANDOVER.md` roadmap).
 
 Read this file before touching any CSS. If code and this file disagree, either fix the code or change this file in the same pull request.
 
@@ -22,19 +22,37 @@ Read this file before touching any CSS. If code and this file disagree, either f
 - **Platform:** Chromium extension. Surfaces: options page (full tab), floating panel (injected, Shadow DOM, 360 px), create/edit form, not-found page.
 - **Tone:** plain and direct. American spelling ("color"). The noun is **shortcut**.
 
-## 3. Current state (what the code has today)
+## 3. Current state
 
-| Surface | Where its CSS lives | Token names | Problems found |
-| --- | --- | --- | --- |
-| Options page | 1,225 lines inside `options.html` | `--bg-*`, `--accent-emerald/amber/rose`, `--radius-sm/md/lg/xl` | 12 different radius values, 11 font sizes (10.5, 11.5, 12.5, 13.5 px among them), 13 box-shadows, `--ambient-glow`, 3 accent colors, `backdrop-filter: blur(8px)`, light and dark themes |
-| Floating panel | `overlay.css` (1,193 lines) | `--surface-*`, `--zinc-*`, `--space-*`, `--radius-panel/card/control/badge/pill`, `--duration-*` | `backdrop-filter: blur(22px) saturate(180%)`, translucent panel, 13 box-shadows, light and dark themes, width 396 px |
-| Not-found page | 394 lines inside `notfound.html` | `--text-2xs..base`, `--radius-control/panel/pill` (57 variables) | `backdrop-filter: blur(22px)`, duplicates the overlay system |
+### Before (0.2.x, for the record)
+Three separate token schemes: `options.html` (`--bg-*`, `--accent-emerald/amber/rose`), `overlay.css` (`--surface-*`, `--zinc-*`) and `notfound.html` (a copy of the overlay scheme). 12 radius values, 11 font sizes, 13 box-shadows, an ambient glow, backdrop blur on all three surfaces, and a light and a dark theme on each.
 
-`overlay.css` has the most complete token vocabulary, so the **target names below follow it**. Values change.
+### Now (0.3.0)
 
-## 4. Tokens (target)
+| Surface | CSS file | Tokens |
+| --- | --- | --- |
+| Options page | `options.css` (`<link>` after `tokens.css`) | `tokens.css` |
+| Not-found page | `notfound.css` (`<link>` after `tokens.css`) | `tokens.css` |
+| Floating panel | `overlay.css`, first line `@import url("tokens.css")` | `tokens.css`, defined on `:host` |
 
-All tokens are CSS custom properties defined once in `tokens.css` (created in pull request 2) and loaded by every surface. In the Shadow DOM overlay they are defined on `:host`.
+Measured in headless Chromium on 2026-12-11 (distinct values actually rendered):
+
+| Surface | Font sizes before | after | Radii before | after | Shadows before | after | Blur before | after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Options page | 9 | 5 | 10 | 4 | 3 | 1 | 1 | 0 |
+| Not-found page | 5 | 4 | 3 | 3 | 1 | 0 | 1 | 0 |
+| Floating panel | 4 | 2 | 7 | 4 | 3 | 1 | 1 | 0 |
+
+### Still not on the system (fixed by later pull requests)
+1. **Spacing in `options.css`, `notfound.css` and parts of `overlay.css` is raw px.** The six spacing tokens exist but only the panel and not-found page use them. Fixed while rebuilding the layouts (PR 5 and 6).
+2. **Panel width is 396px**, not the 360px target.
+3. **Letter avatars, the Synced/Local filter pills and the 1,060px page width** are unchanged.
+4. **Component CSS is still duplicated** across the three files (buttons, inputs, toast, dialog). Shared components come with PR 5 and 6.
+5. **Focus ring** is not yet one shared 2px accent ring everywhere.
+
+## 4. Tokens
+
+All tokens are CSS custom properties defined once in `tokens.css` and loaded by every surface. In the Shadow DOM overlay they are defined on `:host`.
 
 ### 4.1 Color
 
@@ -52,8 +70,14 @@ All tokens are CSS custom properties defined once in `tokens.css` (created in pu
 | `--accent-fg` | `#052E1E` | Text on an accent fill |
 | `--danger` | `#F87171` | Delete hover, error text and error borders |
 | `--warning` | `#FBBF24` | Storage nearly full, conflict notices |
+| `--accent-soft` | accent at 12% | Status badge fill, selected row, soft focus halo |
+| `--accent-line` | accent at 28% | Border on accent-tinted badges and focused slug fields |
+| `--warning-soft`, `--warning-line` | warning at 12% and 28% | Local-only badge, nearly-full notices |
+| `--danger-soft`, `--danger-line` | danger at 12% and 28% | Error banners, delete hover |
+| `--scrim` | `rgba(0,0,0,0.6)` | Dialog backdrop (replaces blur) |
 | `--btn-primary-bg` | `#EDEDED` | Primary button fill |
 | `--btn-primary-fg` | `#0F0F0F` | Primary button text |
+| `--btn-primary-hover` | `#FFFFFF` | Primary button hover |
 
 There are only two text levels. A third (`muted`) is deliberately not defined: use `--text-secondary`, or 50% opacity for disabled.
 
@@ -84,7 +108,7 @@ All pass AA (4.5:1) for normal text.
 | `--space-5` | 24px |
 | `--space-6` | 32px |
 
-**Migration warning:** `overlay.css` currently defines `--space-5` as 20px and `--space-6` as 24px, plus `--space-0-5` (2px), `--space-1-5` (6px) and `--space-2-5` (10px). When migrating, every use of those must be remapped to a step above. Do not just overwrite the values.
+**Done in 0.3.0 for `overlay.css` and `notfound.css`:** the old `--space-0-5` (2px) became `--space-1` (4px), `--space-1-5` (6px) became `--space-2` (8px), `--space-2-5` (10px) became `--space-3` (12px), and the old `--space-6` (24px) became `--space-5` (24px). The panel is therefore slightly roomier than before. `options.css` still uses raw px (see section 3).
 
 ### 4.3 Radius
 
@@ -109,6 +133,7 @@ Existing `--radius-card` (10px) and `--radius-badge` (4px) are retired.
 | `--text-md` | 16px / 1.4 | Dialog title, empty-state title |
 | `--text-lg` | 20px / 1.3 | Page title |
 | `--text-xl` | 28px / 1.2 | Not-found slug display |
+| `--leading-tight` / `--leading-snug` / `--leading-normal` | 1.3 / 1.4 / 1.5 | Headings / compact UI / body |
 | `--weight-regular` / `--weight-medium` / `--weight-semibold` | 400 / 500 / 600 | Nothing else |
 
 No 10.5, 11.5, 12.5 or 13.5 px sizes. Fonts are system fonts: no web fonts, no network requests.
@@ -224,3 +249,19 @@ Centered card with the missed slug large (28px mono), the shared form with the s
 2. Keep this file as the design source. Use `/impeccable document` only to check it against shipped CSS, not to replace the tokens.
 3. After each screen is rebuilt, run `critique` and fix findings that do not conflict with sections 1 and 4. Tokens win over suggestions.
 4. Note the tool targets websites. The 360px panel and the extension context are not covered by it, so apply sections 6.2 manually.
+
+## 12. Migration log (0.3.0)
+
+Rules applied mechanically by script, so the next person knows what changed and why.
+
+| Area | Rule |
+| --- | --- |
+| Font size | up to 12.4px became `--text-xs` (12), 12.5 to 13.4 `--text-sm` (13), 13.5 to 14.9 `--text-base` (14), 15 to 17 `--text-md` (16), 18 to 24 `--text-lg` (20), above 24 `--text-xl` (28). Text that was 10 to 11.5px is now 12px. |
+| Radius | 8px and below became `--radius-control`, 9 to 16px `--radius-container`, 999px and above `--radius-pill`. Exceptions by selector: `.modal` is `--radius-panel`, `.brand-mark` (options) is `--radius-control`. 50% and 1px are untouched. |
+| Overlay primary color | The old overlay `--accent` was near-white and drove primary buttons and the active chip. It became `--btn-primary-bg`, `--btn-primary-fg`, `--btn-primary-hover`. `--accent` now means emerald everywhere. |
+| Status triplets | `--status-ok-*` became accent, `--status-warn-*` warning, `--status-err-*` danger. |
+| Text levels | `--text-muted` merged into `--text-secondary`. |
+| Selected row (options) | `--bg-selected` and `--bg-selected-hover` both became `--accent-soft`. The separate hover tint is gone. |
+| Shadows | Card, thumb and not-found card shadows removed. Panel, dialog, toast and menus use `--shadow-overlay`. |
+| Removed | Light theme blocks, theme toggles and their JavaScript, `body::before` glow, all `backdrop-filter`, `--ease-spring`. |
+| Not changed on purpose | Layout, spacing in `options.css`, panel width, feature set. |
