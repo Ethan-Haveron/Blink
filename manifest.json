@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Blink (b/link)",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Open-source b/ shortcuts for your browser. Type b/docs and hit Enter to jump straight there.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -44,8 +44,11 @@
     {
       "resources": [
         "overlay.css",
+        "tokens.css",
         "options.html",
-        "notfound.html"
+        "options.css",
+        "notfound.html",
+        "notfound.css"
       ],
       "matches": [
         "<all_urls>"

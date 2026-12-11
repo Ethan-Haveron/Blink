@@ -1,7 +1,9 @@
 # Blink handover
 
-Last updated: 2026-12-11. Extension version on the `cleanup` branch: **0.2.1** (`main` is 0.2.0).
+Last updated: 2026-12-11. Versions: `main` is 0.2.0, branch `cleanup` is 0.2.1 (GitHub PR #2), branch `tokens` is **0.3.0** (GitHub PR #3, targets `cleanup`).
 Read this first, then `DESIGN.md`. Update both whenever a version ships.
+
+**Numbering:** the roadmap in section 9 counts steps (PR 1, PR 2, ...). GitHub numbers its own pull requests (#2, #3, ...). Roadmap PR 1 is GitHub #2, roadmap PR 2 is GitHub #3.
 
 ## 1. What Blink is
 
@@ -33,24 +35,30 @@ Repo: https://github.com/Ethan-Haveron/Blink (default branch `main`).
 - Prototype 0.2.0 works (redirect, search fallback, panel, options page, create on miss).
 - Ethan dislikes the look. The code review found the logic is reasonable but the UI layer is duplicated three times.
 - **Decision: keep the repo and the core, restructure the code, then restyle.** Not a rewrite.
-- Step 1 (`cleanup` branch, version 0.2.1) is done and awaiting review and manual testing. See section 9.
+- Roadmap PR 1 `cleanup` (0.2.1, GitHub #2): done. Ethan tested it by hand and all checks passed. Also verified in a real Chromium (section 10). Not merged yet when this was written.
+- Roadmap PR 2 `tokens` (0.3.0, GitHub #3, based on `cleanup`): done and verified by scripts (section 10). Waiting for Ethan to look at it and for #2 to be merged first.
+- Nothing has been pushed to `main`.
 
-## 4. Architecture (as of 0.2.1)
+## 4. Architecture (as of 0.3.0)
 
 | File | Lines | Role |
 | --- | --- | --- |
-| `manifest.json` | ~45 | MV3 manifest |
-| `background.js` | 359 | Service worker. Builds redirect rules, search fallback, toolbar click, message API |
-| `storage.js` | 521 | `globalThis.BlinkStorage`. Shared by background (via `importScripts`) and by pages (script tag) |
-| `overlay.js` | 1,016 | Floating panel, injected on demand into the page, Shadow DOM, loads `overlay.css` |
-| `overlay.css` | 1,194 | Panel styles |
-| `options.html` | 1,396 | Shortcuts page. About 1,225 lines of CSS inline |
-| `options.js` | 906 | Shortcuts page logic |
-| `notfound.html` | 459 | Create-on-miss page. About 394 lines of CSS inline |
-| `notfound.js` | 105 | Create-on-miss logic |
+| `manifest.json` | 58 | MV3 manifest |
+| `background.js` | 358 | Service worker. Builds redirect rules, search fallback, toolbar click, message API |
+| `storage.js` | 520 | `globalThis.BlinkStorage`. Shared by background (via `importScripts`) and by pages (script tag) |
+| `tokens.css` | 98 | **New in 0.3.0.** All design tokens. Loaded by every surface |
+| `overlay.js` | 970 | Floating panel, injected on demand into the page, Shadow DOM, loads `overlay.css` |
+| `overlay.css` | 1,044 | Panel styles. First line imports `tokens.css` |
+| `options.html` | 161 | Shortcuts page markup (CSS moved out in 0.3.0) |
+| `options.css` | 1,116 | Shortcuts page styles |
+| `options.js` | 851 | Shortcuts page logic |
+| `notfound.html` | 56 | Create-on-miss page markup |
+| `notfound.css` | 296 | Create-on-miss styles |
+| `notfound.js` | 59 | Create-on-miss logic |
 | `icons/` | n/a | 16, 32, 48, 128 px PNG icons (added in 0.2.1) |
+| `tools/test/` | n/a | Browser test scripts. Not part of the extension (section 12) |
 
-Line counts are from `main` at 0.2.0. `popup.html` (456 lines) and `popup.js` (343 lines) were dead code and are deleted in 0.2.1.
+Counts are from the `tokens` branch at 0.3.0. `popup.html` and `popup.js` (about 800 lines of dead code) were deleted in 0.2.1. Note the options page also has features the earlier review did not mention: multi-select with a batch bar (move to sync or to local), a manage-sync mode and a header "local" pill.
 
 ### 4.1 How routing works
 1. **Layer 1, `declarativeNetRequest` dynamic rules.** `background.js` rebuilds all dynamic rules from storage on install, startup and every storage change. Host permissions are `http://b/*` and `https://b/*`. Rules:
@@ -62,7 +70,7 @@ Line counts are from `main` at 0.2.0. `popup.html` (456 lines) and `popup.js` (3
 3. **Toolbar and `Alt+B`.** `_execute_action` has a suggested key of `Alt+B`. There is no popup, so `chrome.action.onClicked` fires. It injects `overlay.js` with `chrome.scripting.executeScript`. On pages that cannot be injected (not http or https, or the Web Store) it opens the options page.
 4. **Message API** (`chrome.runtime.onMessage` in `background.js`): `SYNC_RULES`, `OPEN_OPTIONS`, `OPEN_URL`, `GET_SHORTCUTS`, `GET_SYNC_STATS`, `SAVE_SHORTCUT`, `DELETE_SHORTCUT`. Overlay and pages go through the worker so all writes share one lock.
 
-### 4.2 Permissions (0.2.1)
+### 4.2 Permissions (0.2.1 and 0.3.0, unchanged between them)
 
 | Permission | Why | Notes |
 | --- | --- | --- |
@@ -75,7 +83,7 @@ Line counts are from `main` at 0.2.0. `popup.html` (456 lines) and `popup.js` (3
 | ~~`tabs`~~ | Removed in 0.2.1 | `chrome.tabs.create` and `update` do not need it. Only `tab.url` reading did, and `activeTab` covers the click case |
 | ~~`favicon`~~ | Removed in 0.2.1 | Only the deleted popup used it |
 
-`web_accessible_resources` is now `overlay.css`, `options.html`, `notfound.html` for `<all_urls>`. `storage.js`, `options.js` and `notfound.js` were removed from it (extension pages load their own scripts same-origin). `options.html` and `notfound.html` stay exposed because a redirect that starts from a web page link may need them. Revisit once tested.
+`web_accessible_resources` is now `overlay.css`, `tokens.css`, `options.html`, `options.css`, `notfound.html`, `notfound.css` for `<all_urls>` (0.3.0 added `tokens.css`, which `overlay.css` imports, and the two page stylesheets). `storage.js`, `options.js` and `notfound.js` were removed from it (extension pages load their own scripts same-origin). `options.html` and `notfound.html` stay exposed because a redirect that starts from a web page link may need them. Revisit once tested.
 
 ## 5. Storage model
 
@@ -132,10 +140,10 @@ Status: `open`, `fixed`, `unverified`. "Unverified" means found by reading the c
 
 | ID | Finding | Status | Planned in |
 | --- | --- | --- | --- |
-| F-01 | Four copies of UI CSS with three token schemes | open | PR 2 |
+| F-01 | Four copies of UI CSS with three token schemes | **tokens fixed 0.3.0** (one `tokens.css`). Component CSS still duplicated | PR 5 and 6 for components |
 | F-02 | `popup.html` and `popup.js` unused (about 800 lines) | **fixed 0.2.1** | PR 1 |
 | F-03 | `showToast` written in three files | open | PR 5 and PR 6 |
-| F-04 | Options page has 12 radii, 11 font sizes, 13 shadows, glow, 3 accents | open | PR 5 |
+| F-04 | Options page has 12 radii, 11 font sizes, 13 shadows, glow, 3 accents | **fixed 0.3.0** (4 radii, 5 sizes, 1 shadow, no glow, 1 accent). Layout unchanged | PR 5 for layout |
 | F-05 | Routing is written twice (DNR rules and `resolveBlinkPath`) and they differ | open, unverified in practice | PR 4 |
 | F-06 | Every `{name}` placeholder is replaced with the same capture group `\1`, so `{a}/{b}` cannot work | open | PR 4 |
 | F-07 | Search fallback inserts the raw argument without URL encoding. DNR path encoding behavior not checked | open, unverified | PR 4 |
@@ -149,9 +157,12 @@ Status: `open`, `fixed`, `unverified`. "Unverified" means found by reading the c
 | F-15 | Letter avatars disagree across surfaces (`b/test` is G on options, T in panel) | open | PR 5 and PR 6 |
 | F-16 | Destination column strips the path (shows `github.com` for `github.com/org/repo`) | open | PR 5 |
 | F-17 | Two different create forms (panel tab and options dialog) plus not-found | open | PR 6 |
-| F-18 | Backdrop blur (22px) in panel and not-found, 8px in options | open | PR 2 |
-| F-19 | Theme code and light theme blocks exist on every surface | open (dark only decision) | PR 2 |
+| F-18 | Backdrop blur (22px) in panel and not-found, 8px in options | **fixed 0.3.0** | PR 2 |
+| F-19 | Theme code and light theme blocks exist on every surface | **fixed 0.3.0** (blocks, toggles and JS removed) | PR 2 |
 | F-20 | `b/` prefix is hard-coded in several places | open | later |
+| F-21 | Spacing is raw px in `options.css` and parts of the other two files (tokens exist, unused there) | open | PR 5 and 6 |
+| F-22 | Panel is 396px wide, target is 360px | open | PR 6 |
+| F-23 | Existing users have a stale `blinkTheme` value in `chrome.storage.local`. Harmless, nothing reads it now | open, ignore | PR 7 (cleanup of old keys) |
 
 ## 7. Decisions
 
@@ -166,9 +177,28 @@ Status: `open`, `fixed`, `unverified`. "Unverified" means found by reading the c
 | D-07 | Keep the local and synced split, make `scope` explicit | 2026-12-11 | Ethan's call. See 5.1 |
 | D-08 | Keep legacy-key migration for now | 2026-12-11 | Remove only after Ethan confirms |
 | D-09 | Personal use first, data model ready for workspaces | 2026-12-11 | See 5.3 |
-| D-10 | Placeholders: `{1}`, `{2}`, `{*}` for v1, replacing named placeholders | 2026-12-11 | Proposed, confirm before PR 4 changes behavior. Named placeholders in existing shortcuts need a migration |
+| D-10 | Placeholders: `{1}`, `{2}`, `{*}` are the documented syntax. Old named placeholders like `{repo}` keep working, read as positional in order of appearance | 2026-12-11 | Updated from the first proposal: no data migration needed. Ethan has not objected, confirm in PR 4 |
 | D-11 | Buttons are pills, inputs and rows 8px, containers 16px, panel and dialog 24px | 2026-12-11 | From the kickoff design system |
 | D-12 | Delete uses Undo toast, not a confirm dialog | 2026-12-11 | Already works in 0.2.0 |
+| D-13 | **Routing plan for PR 4 (Ethan: "go with your gut").** Exact shortcuts get one non-regex DNR rule each (fast, direct). Everything else (placeholders, unknown slugs, bare `b/`) goes through ONE regex catch-all rule to a tiny `router.html` page that calls the shared `resolve()` and redirects. The search fallback calls the same `resolve()` | 2026-12-11 | See 7.1 |
+| D-14 | `overlay.css` pulls in `tokens.css` with `@import` and `tokens.css` is web-accessible | 2026-12-11 | Keeps the panel's load event waiting for the tokens. Verified in real Chromium |
+| D-15 | Tokens migration was done by rule, not by eye (see `DESIGN.md` section 12). Text that was 10 to 11.5px is now 12px, so small labels grew | 2026-12-11 | Ethan to confirm visually |
+| D-16 | Browser test scripts live in `tools/test/` and are the way to verify changes | 2026-12-11 | Section 12 |
+
+### 7.1 Why the D-13 routing plan (reasoning, so it is not re-argued)
+
+Problems with 0.2.x: every shortcut is a regex rule, placeholder shortcuts use two, Chrome allows about 1,000 regex rules but about 5,000 redirect rules overall, the DNR rules and the JavaScript resolver are two separate implementations that can disagree (F-05), and one bad rule makes the whole rebuild fail (F-09).
+
+The plan:
+1. **One resolver.** `resolve(path, shortcuts)` returns redirect, options or not-found. Placeholders (`{1}`, `{2}`, `{*}`, old `{name}`) are URL-encoded here.
+2. **Exact shortcuts, no regex.** One `urlFilter` rule each, priority 20. Roughly 2,500 to 5,000 fit.
+3. **One catch-all regex rule**, priority 1, sends everything else to `router.html#<path>`. `router.js` runs `resolve()` and redirects. Regex rules in use: 1, regardless of how many shortcuts exist.
+4. **The fast rules are only an optimization.** Install the catch-all first, then the exact rules. If the second step fails, everything still works through the router. This removes the all-or-nothing failure.
+5. **Search fallback** keeps working and now calls the same `resolve()`.
+
+Costs: placeholders, unknown slugs and bare `b/` take one extra hop through an extension page (a few milliseconds, needs a dark background so there is no white flash).
+
+To verify in PR 4 with `tools/test/ext.py` (these were not checked yet): whether `urlFilter` needs separate http and https rules, how `||b/docs^` treats `b/docs/extra`, and whether special characters (`?`, `&`, `#`, spaces, unicode) survive the trip into `router.html`. If the fragment trick fails, capture only the path part and use a query string.
 
 ## 8. Design tokens
 
@@ -188,30 +218,55 @@ Full spec, component rules and the old-to-new migration map are in `DESIGN.md`. 
 ## 9. Roadmap (one pull request each)
 
 - [x] **PR 1 `cleanup` (0.2.1):** delete dead popup, drop `tabs` and `favicon`, trim web-accessible resources, add icons, fix README, add `HANDOVER.md` and `DESIGN.md`.
-- [ ] **PR 2 `tokens` (0.3.0):** create `tokens.css`, load it on all surfaces, remove inline CSS blocks and light themes, remove blur and glow. No layout changes yet.
+- [x] **PR 2 `tokens` (0.3.0, GitHub #3):** `tokens.css`, loaded on all surfaces, inline CSS moved to files, light themes and toggles removed, blur and glow removed, one accent, radii and font sizes snapped to the scale, test scripts added. No layout changes.
 - [ ] **PR 3 `storage` (0.3.x):** records get `id`, `updatedAt`, explicit `scope`. Batch imports. Keep promote and demote. Keep migration.
-- [ ] **PR 4 `routing` (0.3.x):** one `resolve()` used by DNR rules and the fallback. Placeholders `{1}`, `{2}`, `{*}` with URL encoding. Non-regex rules for exact shortcuts. Rule rebuild that cannot fail all at once.
+- [ ] **PR 4 `routing` (0.3.x):** implement D-13 and section 7.1: shared `resolve()`, `router.html`, non-regex exact rules, one catch-all regex rule, URL-encoded placeholders, rebuild that cannot fail all at once. Add redirect tests to `tools/test/ext.py` first.
 - [ ] **PR 5 `restyle-options` (0.4.0):** flat rows, full URLs, hover actions, search, add button, menu, quota bar only when above 70%, content max 880px, no theme toggle, no letter avatars.
 - [ ] **PR 6 `restyle-overlay` (0.4.x):** 360px panel, shared create/edit form, not-found page.
 - [ ] **PR 7 later:** remove legacy migration, add "save current page", duplicate and conflict warnings, usage counts.
 
-## 10. Manual test checklist for 0.2.1
+## 10. Verification
 
-Nothing here has been run by the assistant. Ethan to confirm:
-1. Load unpacked on the `cleanup` branch. Extension loads with no errors on `chrome://extensions`.
-2. The new icon appears in the toolbar and on the extensions page.
-3. `b/docs` + Enter opens Google Docs. `b/gh/vercel` opens `github.com/vercel`. `b/` opens the options page. `b/nonsense` opens the create page.
-4. Same four tests with the address bar set to Bing, DuckDuckGo and Brave Search, and in Edge and Brave.
-5. Click a `b/docs` link on a normal web page (not typed). Check it still redirects, and that bare `b/` and unknown slugs still reach the options and create pages from a link. If not, `options.html` and `notfound.html` must stay in `web_accessible_resources` (they do) and `matches` may need checking.
-6. Toolbar click and `Alt+B` on a normal site open the panel. On New Tab, `chrome://extensions` and the Web Store they open the options page. This depends on `activeTab` now that `tabs` is gone. If the panel does not open on normal sites, restore `tabs` and tell the assistant.
-7. Create, edit, delete and undo a shortcut. Import and export JSON.
+### 10.1 Automated (run by the assistant on 2026-12-11, headless Chromium 160 on Linux)
+| Check | `main` 0.2.0 | `cleanup` 0.2.1 | `tokens` 0.3.0 |
+| --- | --- | --- | --- |
+| `func.py` behavior checks (list, search, create, delete, undo, menu, not-found save, panel create, Esc) | 16 of 19 (the 3 failures are the new "no theme toggle" checks) | n/a | **19 of 19** |
+| `shoot.py` page errors, five screens | 0 | n/a | 0 |
+| `shoot.py` clipped text, off-scale font sizes | 0 clipped, many off-scale | n/a | 0 clipped, 0 off-scale |
+| `ext.py` real unpacked extension: service worker starts, redirect rules installed, starter shortcuts seeded, `b/docs`, `b/gh/vercel`, `b/`, unknown slug | n/a | 8 of 8 routing checks pass | all pass |
+| `ext.py` tokens load in the options page, not-found page and in the panel stylesheet from a web page | n/a | fail as expected (no tokens yet) | pass |
 
-Not tested at all so far: the 0.2.0 baseline in other Chromium browsers, sync across two profiles, large imports, and the fallback with real placeholders.
+This also confirms in a real browser that removing `tabs` and `favicon` (0.2.1) and trimming `web_accessible_resources` did not break routing.
+
+### 10.2 Not tested by anyone
+1. How it looks. The assistant measured and screenshotted but cannot view images. **Ethan must look at the options page, the create dialog, the not-found page and the panel.**
+2. Typing in the real address bar, the toolbar click and `Alt+B` on 0.3.0 (Ethan tested them on 0.2.1).
+3. Edge, Brave, Opera, Vivaldi, Arc. Sync across two real profiles. Large imports.
+4. The panel on a real busy web page (the test page was plain).
+
+### 10.3 Manual checklist for 0.3.0 (about 3 minutes)
+1. Load unpacked from the `tokens` branch. No errors on `chrome://extensions`.
+2. Options page (`b/`): dark, flat, no glow, no theme button. Rows, search, create dialog, delete with undo, menu.
+3. `Alt+B` on a normal site: the panel opens, flat dark card, no blur, no theme button. Create a shortcut from it.
+4. Type an unknown slug: the not-found page looks consistent with the others and saves.
+5. Look for text that now looks too big or too tight. Small labels grew from 10 to 11.5px up to 12px (D-15). Tell the assistant which spots look wrong.
+6. Check the emerald accent and say whether to keep it.
 
 ## 11. Open questions
 
-1. Confirm D-10 (placeholder syntax change) before PR 4.
-2. When can the legacy-key migration be deleted?
-3. Final accent color and whether light mode ever returns.
-4. Is the target channel the Chrome Web Store, Edge Add-ons, or only GitHub?
-5. Team tier: does Ethan want to test Supabase soon or wait for demand?
+1. Does Ethan like the 0.3.0 look as a base? Anything too big, too tight, or too dull?
+2. Final accent color (emerald is provisional) and whether light mode ever returns.
+3. Confirm D-10 (placeholder syntax, old names keep working) before PR 4.
+4. When can the legacy-key migration be deleted?
+5. Target channel: Chrome Web Store, Edge Add-ons, or GitHub only?
+6. Team tier: test Supabase soon or wait for demand?
+
+## 12. Test tools
+
+`tools/test/` has three scripts and a README with setup, what each checks and what they cannot cover. Run them before opening any pull request:
+```
+python3 tools/test/func.py .
+python3 tools/test/ext.py .
+python3 tools/test/shoot.py . mytag
+```
+`ext.py` is the most valuable: it loads the real extension, so permission or manifest mistakes show up. Extend it whenever routing changes (PR 4).

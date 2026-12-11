@@ -25,9 +25,11 @@ Open-source, zero-dependency Manifest V3 extension for instant `b/` URL shortcut
 | `manifest.json` | Permissions, icons, command, background worker |
 | `background.js` | Redirect rules, search fallback, message API, toolbar click |
 | `storage.js` | Storage layer shared by every surface (`globalThis.BlinkStorage`) |
-| `overlay.js`, `overlay.css` | Floating quick panel (Shadow DOM) |
-| `options.html`, `options.js` | Shortcuts page |
-| `notfound.html`, `notfound.js` | Create-on-miss page |
+| `tokens.css` | Design tokens (colors, spacing, radius, type, motion). Loaded by every surface. Spec: `DESIGN.md` |
+| `overlay.js`, `overlay.css` | Floating quick panel (Shadow DOM). `overlay.css` imports `tokens.css` |
+| `options.html`, `options.js`, `options.css` | Shortcuts page |
+| `notfound.html`, `notfound.js`, `notfound.css` | Create-on-miss page |
+| `tools/test/` | Browser test scripts (not part of the extension). See `tools/test/README.md` |
 | `icons/` | Extension icons (16, 32, 48, 128) |
 
 ## Test it
@@ -39,6 +41,15 @@ Three starter shortcuts are added on install: `docs`, `gh` and `mail`.
 - `Alt+B` on any website opens the floating panel.
 
 ## Changelog
+### 0.3.0
+- New `tokens.css`: one source for color, spacing, radius, type, motion and elevation (dark only). The options page, not-found page and floating panel all load it.
+- Inline CSS moved out of `options.html` and `notfound.html` into `options.css` and `notfound.css`.
+- Removed the light theme and every theme toggle (options page, not-found page, floating panel).
+- Removed the blur, the ambient glow and the translucent panel. One shadow style for the panel, dialog, toast and menus.
+- One accent color (emerald). Amber and rose became the warning and danger tokens.
+- Corner radii reduced to 8, 16, 24 and pill. Font sizes reduced to 12, 13, 14, 16, 20 and 28.
+- Browser test scripts added in `tools/test/`.
+
 ### 0.2.1
 - Removed the unused popup (`popup.html`, `popup.js`). The toolbar icon opens the floating panel.
 - Removed the unused `tabs` and `favicon` permissions.

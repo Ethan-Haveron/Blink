@@ -7,16 +7,12 @@
 
   const { normalizeSlug, normalizeUrl, getBaseUrl, hasPlaceholder } = storage;
   const UNDO_MS = 3000;
-  const THEME_KEY = "blinkTheme";
   const PLACEHOLDER_SPLIT_RE = /(\{[a-zA-Z0-9_-]+\})/g;
 
   // DOM references
   const headerLocalPill = document.getElementById("headerLocalPill");
   const searchInput = document.getElementById("searchInput");
   const createBtn = document.getElementById("createBtn");
-  const themeToggleBtn = document.getElementById("themeToggleBtn");
-  const themeIconSun = document.getElementById("themeIconSun");
-  const themeIconMoon = document.getElementById("themeIconMoon");
   const menuBtn = document.getElementById("menuBtn");
   const menuDropdown = document.getElementById("menuDropdown");
   const manageSyncBtn = document.getElementById("manageSyncBtn");
@@ -64,7 +60,6 @@
 
   // State
   let shortcuts = [];
-  let currentTheme = "dark";
   let editingOriginalSlug = null;
   let lastFocusedEl = null;
   let pendingUndo = null;
@@ -75,54 +70,6 @@
   const selectedSlugs = new Set();
   let lastCheckedSlug = null;
   let batchBusy = false;
-
-  // Theme management
-  function applyTheme(theme) {
-    currentTheme = theme === "light" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", currentTheme);
-    if (themeIconSun) themeIconSun.toggleAttribute("hidden", currentTheme === "light");
-    if (themeIconMoon) themeIconMoon.toggleAttribute("hidden", currentTheme === "dark");
-    if (themeToggleBtn) {
-      const nextLabel = currentTheme === "dark" ? "Switch to light theme" : "Switch to dark theme";
-      themeToggleBtn.title = nextLabel;
-      themeToggleBtn.setAttribute("aria-label", nextLabel);
-    }
-  }
-
-  async function initTheme() {
-    applyTheme("dark");
-    try {
-      const data = await chrome.storage.local.get(THEME_KEY);
-      if (data && (data[THEME_KEY] === "light" || data[THEME_KEY] === "dark")) {
-        applyTheme(data[THEME_KEY]);
-      }
-    } catch {
-      // Keep default dark theme
-    }
-  }
-
-  if (themeToggleBtn) {
-    themeToggleBtn.addEventListener("click", async () => {
-      const next = currentTheme === "dark" ? "light" : "dark";
-      applyTheme(next);
-      try {
-        await chrome.storage.local.set({ [THEME_KEY]: next });
-      } catch {
-        // Ignore storage write error
-      }
-    });
-  }
-
-  if (chrome.storage?.onChanged) {
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName === "local" && changes[THEME_KEY]) {
-        const next = changes[THEME_KEY].newValue;
-        if (next === "light" || next === "dark") {
-          applyTheme(next);
-        }
-      }
-    });
-  }
 
   // SVG icon builders
   function makeSvg(paths, size = 15) {
@@ -900,6 +847,5 @@
   // Live-sync across surfaces and devices
   storage.onChanged(loadShortcuts);
 
-  initTheme();
   loadShortcuts();
 })();

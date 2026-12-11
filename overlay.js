@@ -1,6 +1,5 @@
 (() => {
   const HOST_ID = "blink-overlay-host";
-  const THEME_KEY = "blinkTheme";
   const PLACEHOLDER_RE = /\{[a-zA-Z0-9_-]+\}/;
 
   // Toggle off if already mounted on this page
@@ -95,8 +94,6 @@
 
   const ICONS = {
     manage: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>`,
-    sun: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
-    moon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>`,
     close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
     search: `<svg class="blink-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>`,
     copy: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
@@ -134,7 +131,6 @@
 
   const root = document.createElement("div");
   root.id = "blink-root";
-  root.dataset.theme = "dark";
   root.innerHTML = `
     <header class="blink-header" id="blink-drag-handle">
       <div class="blink-brand">
@@ -153,9 +149,6 @@
       <div class="blink-header-actions">
         <button type="button" class="blink-icon-btn" id="blink-btn-options" title="Manage shortcuts" aria-label="Manage shortcuts">
           ${ICONS.manage}
-        </button>
-        <button type="button" class="blink-icon-btn" id="blink-btn-theme" title="Toggle theme" aria-label="Toggle theme">
-          ${ICONS.sun}
         </button>
         <button type="button" class="blink-icon-btn" id="blink-btn-close" title="Close (Esc)" aria-label="Close">
           ${ICONS.close}
@@ -289,7 +282,6 @@
     statusPill: $("blink-status-pill"),
     statusText: $("blink-status-text"),
     btnOptions: $("blink-btn-options"),
-    btnTheme: $("blink-btn-theme"),
     btnClose: $("blink-btn-close"),
     segmented: $("blink-segmented"),
     tabList: $("blink-tab-list"),
@@ -333,44 +325,12 @@
     filter: "all",
     query: "",
     editingSlug: null,
-    theme: "dark",
     busy: false,
     destroyed: false
   };
 
   let toastTimer = null;
   let pendingUndo = null;
-
-  // ---- Theme ----
-
-  function applyTheme(theme) {
-    const next = theme === "light" ? "light" : "dark";
-    state.theme = next;
-    root.dataset.theme = next;
-    el.btnTheme.innerHTML = next === "dark" ? ICONS.sun : ICONS.moon;
-    el.btnTheme.title = next === "dark" ? "Switch to light mode" : "Switch to dark mode";
-  }
-
-  function loadTheme() {
-    try {
-      chrome.storage.local.get(THEME_KEY, (data) => {
-        if (chrome.runtime.lastError || state.destroyed) return;
-        applyTheme(data?.[THEME_KEY] || "dark");
-      });
-    } catch {
-      applyTheme("dark");
-    }
-  }
-
-  function toggleTheme() {
-    const next = state.theme === "dark" ? "light" : "dark";
-    applyTheme(next);
-    try {
-      chrome.storage.local.set({ [THEME_KEY]: next });
-    } catch {
-      // Ignore storage write errors on detached extension context
-    }
-  }
 
   // ---- Toast ----
 
@@ -797,7 +757,6 @@
     destroy();
   });
 
-  el.btnTheme.addEventListener("click", toggleTheme);
   el.btnClose.addEventListener("click", () => destroy());
 
   el.tabList.addEventListener("click", () => setActiveTab("list"));
@@ -966,9 +925,6 @@
 
   function onStorageChanged(changes, areaName) {
     if (state.destroyed) return;
-    if (areaName === "local" && changes[THEME_KEY]) {
-      applyTheme(changes[THEME_KEY].newValue || "dark");
-    }
     if (
       areaName === "sync" ||
       (areaName === "local" && (changes.blink_local_overflow || changes.blink_local_mirror))
@@ -1007,7 +963,6 @@
 
   // ---- Boot ----
 
-  loadTheme();
   refreshShortcuts();
   requestAnimationFrame(() => {
     el.search.focus();
